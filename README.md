@@ -12,7 +12,7 @@ Three synced fields — Letters, Numbers, Glyphs. Edit any one and the other two
 
 - **Letter values**: A1Z26 (A=1 … Z=26) or Pythagorean (A/J/S=1, B/K/T=2, … I/R=9). Pythagorean is many-to-one, so its reverse shows the whole letter group.
 - **Octave letters**: the alphabet repeats every 26 like octaves in scientific pitch notation — letter as note name, turn as register. 11 93 97 reads K O4 S4 (ΘӜ⋄); the glyph map ends at D⁶, mid-octave.
-- **Glyphs by phonetic**: type `tha reso klar`, get 11 93 97. The shared phonetic `divi` flags both of its glyphs.
+- **Glyphs by phonetic**: type `tha reso klar`, get 11 93 97.
 - **Totals**: per-word and whole-phrase totals with full reduction paths, intermediates included, master numbers 11/22/33 marked.
 - **The glyph map**: all 134 glyphs, searchable by number, phonetic, or meaning; click to append.
 

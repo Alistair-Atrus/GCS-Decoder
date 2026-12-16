@@ -1,0 +1,1929 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>GCS Decoder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&family=Noto+Sans+Egyptian+Hieroglyphs&family=Noto+Sans+Cuneiform&family=Noto+Sans+Runic&family=Noto+Sans+Gothic&family=Noto+Sans+Shavian&family=Noto+Sans+Phoenician&family=Noto+Sans+Imperial+Aramaic&family=Noto+Sans+Linear+B&family=Noto+Sans+Ugaritic&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lycian&family=Noto+Sans+Osmanya&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#0b0d12; --panel:#12151e; --panel2:#171b27; --line:#272d3f; --line2:#343c55;
+    --ink:#ede8da; --muted:#a9a394; --faint:#7d7a6e;
+    --gold:#c9a86a; --gold-bright:#e6c98c; --teal:#7fd1c0; --red:#e88a7a; --amber:#e0b45c;
+    --glyph-font:"Noto Sans Symbols 2","Noto Sans Symbols","Noto Sans Egyptian Hieroglyphs","Noto Sans Cuneiform","Noto Sans Runic","Noto Sans Gothic","Noto Sans Shavian","Noto Sans Phoenician","Noto Sans Imperial Aramaic","Noto Sans Linear B","Noto Sans Ugaritic","Noto Sans Lycian","Noto Sans Osmanya","Segoe UI Symbol","Apple Symbols",serif;
+  }
+  html{ background:var(--bg); }
+  body{
+    margin:0; color:var(--ink); background:var(--bg);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.5; -webkit-font-smoothing:antialiased;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:1180px; margin:0 auto; padding:28px 18px 56px; }
+  button{ font:inherit; cursor:pointer; min-height:44px; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .glyph{ font-family:var(--glyph-font); }
+
+  header{ text-align:center; padding:10px 0 4px; }
+  header .rule{ display:flex; align-items:center; gap:14px; max-width:520px; margin:0 auto 14px; color:var(--gold); }
+  header .rule::before, header .rule::after{ content:""; flex:1; height:1px; background:var(--line2); }
+  header .rule .glyph{ font-size:22px; line-height:1; }
+  h1{ font-family:"Cormorant Garamond",Georgia,serif; font-weight:600; font-size:clamp(38px,7vw,58px); line-height:1.05; margin:0; letter-spacing:.01em; }
+  h1 .glyph{ color:var(--gold-bright); font-size:.82em; }
+  .sub{ color:var(--muted); margin:10px auto 0; max-width:640px; font-size:15.5px; }
+  .sub b{ color:var(--ink); font-weight:600; }
+
+  section{ margin-top:30px; }
+  h2{ font-family:"Cormorant Garamond",Georgia,serif; font-size:28px; font-weight:600; margin:0 0 4px; }
+  h2 .glyph{ color:var(--gold); font-size:22px; margin-right:8px; }
+  .section-note{ color:var(--muted); font-size:14px; margin:0 0 14px; max-width:760px; }
+
+  /* Controls */
+  .controls{ display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:24px; }
+  .mode-group{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .mode-label{ font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); font-weight:600; }
+  .segmented{ display:inline-flex; border:1px solid var(--line2); border-radius:999px; overflow:hidden; }
+  .segmented button{ background:transparent; color:var(--muted); border:0; padding:9px 18px; font-weight:600; font-size:14.5px; }
+  .segmented button[aria-pressed="true"]{ background:var(--gold); color:#171310; }
+  .examples{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn{ background:var(--panel2); color:var(--ink); border:1px solid var(--line2); border-radius:999px; padding:8px 16px; font-size:14px; font-weight:500; }
+  .btn:hover{ border-color:var(--gold); color:var(--gold-bright); }
+  .btn .glyph{ font-size:17px; letter-spacing:.14em; }
+  .btn.danger:hover{ border-color:var(--red); color:var(--red); }
+  .mode-note{ margin:12px 2px 0; color:var(--muted); font-size:14px; }
+  .mode-note b{ color:var(--gold-bright); font-weight:600; }
+  .mode-note code{ font-family:"IBM Plex Mono",monospace; color:var(--teal); font-size:13.5px; }
+
+  /* Three fields */
+  .fields{ display:grid; grid-template-columns:1fr; gap:16px; margin-top:18px; }
+  @media (min-width:900px){ .fields{ grid-template-columns:1fr 1fr 1.15fr; } }
+  .field{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px 12px; display:flex; flex-direction:column; }
+  .field-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .field-head label{ font-size:13px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:var(--gold-bright); }
+  .copy-btn{ background:transparent; border:1px solid var(--line2); color:var(--muted); border-radius:999px; padding:6px 14px; font-size:13px; font-weight:600; min-height:36px; }
+  .copy-btn:hover{ color:var(--gold-bright); border-color:var(--gold); }
+  textarea{
+    width:100%; flex:1; resize:vertical; min-height:92px;
+    background:#0d1017; color:var(--ink); border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px; font-size:19px; line-height:1.45;
+  }
+  textarea::placeholder{ color:#57544a; }
+  #lettersInput{ font-family:"IBM Plex Mono",monospace; letter-spacing:.18em; text-transform:uppercase; }
+  #numbersInput{ font-family:"IBM Plex Mono",monospace; letter-spacing:.04em; }
+  #glyphsInput{ font-family:var(--glyph-font); font-size:34px; line-height:1.35; letter-spacing:.12em; }
+  .hint{ color:var(--faint); font-size:12.5px; margin:9px 0 0; }
+  .hint code{ font-family:"IBM Plex Mono",monospace; color:var(--muted); }
+
+  .root-line{ margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 16px; font-size:14.5px; }
+  .root-line .label{ color:var(--gold-bright); font-weight:600; margin-right:8px; }
+  .root-chip{ display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:13.5px; background:var(--panel2);
+    border:1px solid var(--line2); border-radius:999px; padding:3px 12px; margin:3px 4px 3px 0; white-space:nowrap; }
+  .root-chip b{ color:var(--teal); font-weight:600; }
+  .root-chip .oct, .card .letter-line .oct{ color:var(--gold-bright); font-weight:700; }
+  .warnings{ margin-top:14px; border:1px solid #5a3a32; background:#1d1414; border-radius:14px; padding:12px 16px; font-size:14.5px; color:#f0c9bd; }
+  .warnings ul{ margin:6px 0 0; padding-left:20px; }
+  .warnings .glyph{ font-size:18px; }
+  [hidden]{ display:none !important; }
+
+  /* Collapse key */
+  .key-box{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .key-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .key-head h2{ margin:0; }
+  #collapsePreview{ margin:12px 0 0; white-space:pre-wrap; word-break:break-word; font-family:"IBM Plex Mono",monospace; font-size:14.5px; line-height:1.65; color:var(--ink); }
+  #collapsePreview .glyph-line{ font-family:var(--glyph-font); font-size:36px; letter-spacing:.14em; line-height:1.3; display:block; margin-bottom:8px; }
+  .status{ color:var(--teal); font-size:13.5px; min-height:20px; margin:10px 2px 0; }
+
+  /* Playback */
+  .player{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .player-row{ display:flex; flex-wrap:wrap; gap:14px 18px; align-items:flex-end; }
+  .play-btn{ background:var(--gold); color:#171310; border:1px solid var(--gold); border-radius:999px;
+    padding:10px 26px; font-size:16px; font-weight:700; min-width:148px; }
+  .play-btn:hover{ background:var(--gold-bright); }
+  .play-btn.playing{ background:#2a1a16; color:var(--red); border-color:var(--red); }
+  .control-group label{ display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--faint); font-weight:600; margin-bottom:7px; }
+  .control-group label .tempo-val{ color:var(--gold-bright); font-family:"IBM Plex Mono",monospace;
+    letter-spacing:0; text-transform:none; font-size:13.5px; margin-left:6px; }
+  .tempo-group{ flex:1 1 180px; max-width:280px; }
+  #tempoRange{ width:100%; min-height:44px; accent-color:var(--gold); margin:0; cursor:pointer; }
+  #timbreSel{ min-height:44px; background:var(--panel2); color:var(--ink); border:1px solid var(--line2);
+    border-radius:999px; padding:8px 16px; font:inherit; font-size:14.5px; cursor:pointer; }
+  #timbreSel:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .toggle-btn[aria-pressed="true"]{ background:var(--gold); color:#171310; border-color:var(--gold); font-weight:700; }
+  .toggle-btn[aria-pressed="true"]:hover{ color:#171310; }
+  .download-btn{ border-color:var(--gold); color:var(--gold-bright); font-weight:600; }
+  .download-btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .download-btn:disabled:hover{ border-color:var(--gold); color:var(--gold-bright); }
+  .now-sounding{ margin-left:auto; text-align:right; min-height:52px; display:flex; flex-direction:column; justify-content:flex-end; }
+  .now-label{ font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); font-weight:600; }
+  #nowSoundingText{ font-family:"IBM Plex Mono",monospace; font-size:15.5px; color:var(--ink); margin-top:3px; }
+  #nowSoundingText .now-glyph{ font-size:27px; color:var(--gold-bright); vertical-align:-4px; margin-right:4px; }
+  #nowSoundingText .now-idle{ color:var(--faint); }
+  .key-audio{ width:100%; margin-top:16px; display:block; }
+  .audio-diag{ font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--faint);
+    margin:8px 2px 0; line-height:1.6; word-break:break-word; }
+  .player-note{ color:var(--muted); font-size:13.5px; margin:14px 0 0; line-height:1.6; }
+  .player-note b{ color:var(--gold-bright); font-weight:600; }
+  .player-note .glyph{ font-size:16px; color:var(--gold-bright); }
+  .tuning-note{ color:var(--muted); font-size:13.5px; margin:14px 0 0; line-height:1.6; }
+  .tuning-note b{ color:var(--gold-bright); font-weight:600; }
+  .card .note-name{ color:var(--teal); font-family:"IBM Plex Mono",monospace; font-size:12.5px; }
+  @media (max-width:640px){
+    .now-sounding{ margin-left:0; text-align:left; flex:1 1 100%; }
+    .tempo-group{ max-width:none; }
+  }
+
+  /* Breakdown */
+  .cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:12px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 14px 14px; text-align:center; }
+  .card .big{ font-family:var(--glyph-font); font-size:56px; line-height:1.15; min-height:64px; display:flex; align-items:center; justify-content:center; }
+  .card .meta{ font-family:"IBM Plex Mono",monospace; font-size:13.5px; color:var(--gold-bright); margin-top:6px; }
+  .card .letter-line{ font-size:13.5px; color:var(--teal); margin-top:5px; min-height:20px; }
+  .card .def{ font-size:13.5px; color:var(--muted); margin-top:7px; line-height:1.5; }
+  .card.flagged{ border-color:#5a3a32; }
+  .card.playable{ cursor:pointer; }
+  .card.playable:hover{ border-color:var(--gold); }
+  .card.playable:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .card .freq{ font-family:"IBM Plex Mono",monospace; color:var(--muted); font-size:12.5px; }
+  .card.sounding{ border-color:var(--gold-bright); background:var(--panel2); box-shadow:inset 0 0 0 1px var(--gold); }
+  .card.sounding .big{ color:var(--gold-bright); }
+  .card .flag{ color:var(--red); font-size:13px; font-weight:600; margin-top:7px; line-height:1.45; }
+  .card .master{ color:var(--amber); font-size:12.5px; font-weight:700; letter-spacing:.06em; margin-top:4px; }
+  .break-sep{ grid-column:1/-1; text-align:center; color:var(--faint); font-size:12.5px; letter-spacing:.14em; text-transform:uppercase; padding:2px 0; }
+  .empty{ color:var(--muted); background:var(--panel); border:1px dashed var(--line2); border-radius:14px; padding:22px; text-align:center; font-size:15px; }
+
+  /* Totals */
+  .totals{ display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:900px){ .totals{ grid-template-columns:1fr 1fr; } .totals .whole{ grid-column:1/-1; } }
+  .total-block{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .total-block.whole{ border-color:var(--gold); background:var(--panel2); }
+  .total-block h3{ margin:0 0 10px; font-size:15px; font-weight:600; }
+  .total-block h3 .glyph{ font-size:20px; letter-spacing:.1em; color:var(--gold-bright); }
+  .total-block h3 .word-letters{ font-family:"IBM Plex Mono",monospace; letter-spacing:.14em; color:var(--gold-bright); }
+  .total-row{ display:flex; flex-wrap:wrap; gap:6px 14px; padding:7px 0; border-top:1px solid var(--line); font-size:14.5px; }
+  .total-row:first-of-type{ border-top:0; }
+  .total-row .t-label{ color:var(--muted); min-width:200px; font-weight:500; }
+  .total-row .t-path{ font-family:"IBM Plex Mono",monospace; font-size:14px; }
+  .total-row .t-path .glyph{ font-size:19px; color:var(--gold-bright); }
+  .total-row .t-path .phon{ color:var(--faint); font-size:12.5px; }
+  .total-row .master-mark{ color:var(--amber); font-weight:700; }
+  .total-note{ color:var(--faint); font-size:12.5px; margin-top:8px; }
+
+  /* Alphabet */
+  .alpha-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(124px,1fr)); gap:10px; }
+  .alpha-cell{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 10px; text-align:center; color:var(--ink); }
+  .alpha-cell:hover{ border-color:var(--gold); }
+  .alpha-cell .letter{ font-family:"Cormorant Garamond",Georgia,serif; font-size:30px; font-weight:700; line-height:1.1; }
+  .alpha-cell .vals{ font-size:12.5px; color:var(--muted); margin-top:6px; line-height:1.65; font-family:"IBM Plex Mono",monospace; }
+  .alpha-cell .glyph{ font-size:19px; color:var(--gold-bright); }
+
+  /* Glyph reference */
+  .search-row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  #glyphSearch{ flex:1 1 260px; min-height:48px; background:#0d1017; color:var(--ink); border:1px solid var(--line2);
+    border-radius:999px; padding:10px 20px; font-size:16px; font-family:inherit; }
+  #glyphSearch::placeholder{ color:#57544a; }
+  .count{ color:var(--muted); font-size:14px; font-family:"IBM Plex Mono",monospace; }
+  .glyph-scroll{ max-height:480px; overflow-y:auto; overscroll-behavior:contain;
+    border:1px solid var(--line); border-radius:14px; background:#0d1017; padding:12px;
+    scrollbar-width:thin; scrollbar-color:var(--line2) transparent; }
+  .glyph-scroll:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .glyph-scroll::-webkit-scrollbar{ width:10px; }
+  .glyph-scroll::-webkit-scrollbar-track{ background:transparent; }
+  .glyph-scroll::-webkit-scrollbar-thumb{ background:var(--line2); border-radius:999px;
+    border:2px solid #0d1017; }
+  .glyph-scroll::-webkit-scrollbar-thumb:hover{ background:var(--gold); }
+  @media (max-width:640px){ .glyph-scroll{ max-height:55vh; max-height:55dvh; padding:10px; } }
+  .glyph-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:10px; }
+  .glyph-scroll .empty{ border:0; background:transparent; }
+  .glyph-cell{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 12px 12px; text-align:center; color:var(--ink); }
+  .glyph-cell:hover{ border-color:var(--gold); background:var(--panel2); }
+  .glyph-cell .g{ font-family:var(--glyph-font); font-size:42px; line-height:1.2; min-height:50px; display:flex; align-items:center; justify-content:center; }
+  .glyph-cell .n{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--gold-bright); margin-top:4px; }
+  .glyph-cell .d{ font-size:12px; color:var(--muted); margin-top:5px; line-height:1.45; }
+  .glyph-cell .f{ font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--faint); margin-top:2px; }
+  .glyph-cell.sounding{ border-color:var(--gold-bright); background:var(--panel2); box-shadow:inset 0 0 0 1px var(--gold); }
+  .glyph-cell.sounding .g{ color:var(--gold-bright); }
+  .glyph-cell.is-master{ border-color:#6b5836; }
+  .glyph-cell .master{ color:var(--amber); font-size:11.5px; font-weight:700; letter-spacing:.06em; }
+
+  footer{ margin-top:44px; border-top:1px solid var(--line); padding-top:18px; color:var(--faint); font-size:13px; line-height:1.65; }
+  footer .glyph{ font-size:16px; color:var(--muted); }
+  footer .support{ margin-top:16px; }
+  footer .support a{ color:var(--gold); font-weight:600; text-decoration:none; }
+  footer .support a:hover{ color:var(--gold-bright); text-decoration:underline; }
+  footer .support a:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="rule" aria-hidden="true"><span class="glyph">Θ</span></div>
+    <h1>GCS <span class="glyph">⟐</span> Decoder</h1>
+    <p class="sub">Letters ↔ numbers ↔ glyphs, and the reverse. Edit any field — the other two follow.
+      Glyph numbers are positions in the <b>glyph map</b> — 134 glyphs, 1–134; above 26 the alphabet repeats in octaves, so every number has an exact letter — and a pitch. The key plays as a melody.</p>
+  </header>
+
+  <div class="controls">
+    <div class="mode-group">
+      <span class="mode-label" id="modeLabel">Letter values</span>
+      <div class="segmented" role="group" aria-labelledby="modeLabel">
+        <button type="button" id="modeA1" aria-pressed="true">A1Z26</button>
+        <button type="button" id="modePyth" aria-pressed="false">Pythagorean</button>
+      </div>
+    </div>
+    <div class="examples">
+      <button type="button" class="btn" id="exLetters">Try: RESONANCE</button>
+      <button type="button" class="btn" id="exNumbers">11 93 97</button>
+      <button type="button" class="btn" id="exGlyphs"><span class="glyph">ΘӜ⋄</span></button>
+      <button type="button" class="btn" id="addBreak">Word break</button>
+      <button type="button" class="btn danger" id="clearBtn">Clear</button>
+    </div>
+  </div>
+  <p class="mode-note" id="modeNote"></p>
+
+  <div class="fields">
+    <div class="field">
+      <div class="field-head">
+        <label for="lettersInput">Letters</label>
+        <button type="button" class="copy-btn" data-copy="lettersInput">Copy</button>
+      </div>
+      <textarea id="lettersInput" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        placeholder="RESONANCE — or K O4 S4"></textarea>
+      <p class="hint">A–Z, with an octave digit for higher turns — <code>O4</code> = 93, and <code>KO4S4</code> works too. A plain word is the first octave. Spaces break plain words; <code>/</code> breaks words between octave letters.</p>
+    </div>
+    <div class="field">
+      <div class="field-head">
+        <label for="numbersInput">Numbers</label>
+        <button type="button" class="copy-btn" data-copy="numbersInput">Copy</button>
+      </div>
+      <textarea id="numbersInput" rows="3" autocomplete="off" spellcheck="false" inputmode="numeric"
+        placeholder="11 93 97"></textarea>
+      <p class="hint">Integers separated by spaces or commas — <code>93</code> is glyph 93, not 9+3. <code>/</code> is a word break. Glyphs run 1–134.</p>
+    </div>
+    <div class="field">
+      <div class="field-head">
+        <label for="glyphsInput">Glyphs</label>
+        <button type="button" class="copy-btn" data-copy="glyphsInput">Copy</button>
+      </div>
+      <textarea id="glyphsInput" rows="3" autocomplete="off" spellcheck="false"
+        placeholder="ΘӜ⋄"></textarea>
+      <p class="hint">Paste glyphs (spaces are word breaks), or type phonetics separated by spaces — <code>tha reso klar</code>. Use <code>/</code> for a word break between phonetics.</p>
+    </div>
+  </div>
+
+  <div class="root-line" id="rootLine" hidden></div>
+  <div class="warnings" id="warnings" hidden></div>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <section aria-labelledby="playerHeading">
+    <h2 id="playerHeading"><span class="glyph">~</span>Playback — the key as melody</h2>
+    <div class="player">
+      <div class="player-row">
+        <button type="button" class="play-btn" id="playBtn" aria-label="Play the current sequence as a melody">▶ Play key</button>
+        <div class="control-group tempo-group">
+          <label for="tempoRange">Tempo<span class="tempo-val" id="tempoVal">90 BPM</span></label>
+          <input type="range" id="tempoRange" min="40" max="200" step="1" value="90" aria-label="Tempo in beats per minute, one glyph per beat">
+        </div>
+        <div class="control-group">
+          <label for="timbreSel">Timbre</label>
+          <select id="timbreSel">
+            <option value="sine" selected>Sine</option>
+            <option value="triangle">Triangle</option>
+            <option value="bell">Bell</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label id="tuningLabel">Tuning</label>
+          <div class="segmented" role="group" aria-labelledby="tuningLabel">
+            <button type="button" id="tune26" aria-pressed="true">26 steps (exact)</button>
+            <button type="button" id="tune12" aria-pressed="false">12-tone</button>
+          </div>
+        </div>
+        <button type="button" class="btn toggle-btn" id="loopBtn" aria-pressed="false">Loop</button>
+        <button type="button" class="btn toggle-btn" id="glideBtn" aria-pressed="false" title="Portamento — slide between successive notes">Glide</button>
+        <button type="button" class="btn download-btn" id="downloadBtn" disabled
+          title="Download one pass through the key as a WAV file, at the current tempo, timbre, and glide setting">↓ Download WAV</button>
+        <button type="button" class="btn download-btn" id="midiBtn" disabled
+          title="Download the key as a MIDI file — one note per glyph at the current tempo, in the active tuning">↓ Download MIDI</button>
+        <div class="now-sounding">
+          <span class="now-label">Now sounding</span>
+          <span id="nowSoundingText"><span class="now-idle">— press Play to hear the key —</span></span>
+        </div>
+      </div>
+      <p class="tuning-note" id="tuningNote" aria-live="polite"></p>
+      <audio id="keyAudio" class="key-audio" controls preload="auto"
+        aria-label="Rendered key — native audio player"></audio>
+      <p class="audio-diag" id="audioDiag">Audio diag — no sequence rendered yet.</p>
+      <p class="player-note" id="playerNote">The audio player above holds the rendered key itself — its own play
+        button sounds it directly, and it re-renders whenever the sequence, tempo, timbre, or glide changes.
+        <b>Tuning:</b> the octave is divided into <b>26 equal steps</b> (~46.15 cents each), one step per glyph,
+        with A¹ <span class="glyph">≡</span> iden at <b>55 Hz</b> — so the A-glyphs land on true A frequencies:
+        A² <span class="glyph">🜄</span> 110, A³ <span class="glyph">↻</span> 220, A⁴ <span class="glyph">𐑇</span> whis 440 (concert A),
+        A⁵ 880, A⁶ 1760, and the map tops out at D⁶ <span class="glyph">Ω</span> om ≈ 1906.5 Hz.
+        The letter is the pitch class, the octave its register. One glyph per beat; word breaks rest for a beat,
+        and flagged tokens rest rather than sound. <b>Download WAV</b> renders one pass through the key exactly as it
+        plays — same tempo, timbre, and glide, plus a short release tail — as a 16-bit, 44.1 kHz WAV you can drop
+        into any session or player, microtonal tuning intact. <b>Download MIDI</b> writes the same key as
+        editable notes — one per glyph at the current tempo, word breaks and flagged tokens as rests, pitch bend
+        holding each glyph's exact 26-EDO pitch (bend range ±2 semitones) and a marker naming each glyph, so it
+        reads in a DAW piano roll. Glide is a playback effect and is not written into the MIDI; its notes are discrete.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="keyHeading">
+    <div class="key-box">
+      <div class="key-head">
+        <h2 id="keyHeading"><span class="glyph">⌖</span>Collapse key</h2>
+        <button type="button" class="btn" id="copyKey">Copy as collapse key</button>
+      </div>
+      <pre id="collapsePreview"></pre>
+    </div>
+  </section>
+
+  <section aria-labelledby="breakdownHeading">
+    <h2 id="breakdownHeading"><span class="glyph">Ӝ</span>Breakdown</h2>
+    <p class="section-note">One card per token — glyph, number, phonetic, octave letter with its frequency in the active tuning (and its 12-tone note name when that tuning is on), full definition. Above 26, the root path and the letters carrying that root sit beside the octave letter. Tap a card to hear its note; during playback each card lights as its glyph sounds.</p>
+    <div id="breakdown"></div>
+  </section>
+
+  <section aria-labelledby="totalsHeading">
+    <h2 id="totalsHeading"><span class="glyph">Σ</span>Totals</h2>
+    <p class="section-note">Full reduction paths — every intermediate shown, masters marked ◆ and never reduced past silently. Each step carries its glyph while it sits within 1–134. Sequence sum first; base-letter totals read the letter alone with its octave set aside, and appear when they differ from the sequence sum.</p>
+    <div id="totals"></div>
+  </section>
+
+  <section aria-labelledby="alphaHeading">
+    <h2 id="alphaHeading"><span class="glyph">Π</span>Alphabet reference</h2>
+    <p class="section-note">Each letter with its A1Z26 value and glyph, and its Pythagorean value and glyph. Tap a letter to append it to the sequence. The same letters recur each octave: 1–26 A¹–Z¹, 27–52 A²–Z², 53–78 A³–Z³, 79–104 A⁴–Z⁴, 105–130 A⁵–Z⁵, then 131–134 A⁶–D⁶ — the map ends at D⁶ (<span class="glyph">Ω</span> om), mid-octave. A³ itself is 53 <span class="glyph">↻</span> vorth, forward cyclic iteration at an octave start.</p>
+    <div class="alpha-grid" id="alphaGrid"></div>
+  </section>
+
+  <section aria-labelledby="glyphRefHeading">
+    <h2 id="glyphRefHeading"><span class="glyph">⧉</span>Glyph reference</h2>
+    <p class="section-note">All 134 glyphs, each with its frequency in the active tuning. Search by number, phonetic, or definition. Tap a glyph to append it to the current sequence and hear its note — the grid plays like an instrument.</p>
+    <div class="search-row">
+      <input id="glyphSearch" type="search" placeholder="Search — 93, reso, O4, resonance…" aria-label="Search glyphs by number, phonetic, or definition">
+      <span class="count" id="glyphCount"></span>
+    </div>
+    <div class="glyph-scroll" id="glyphScroll" tabindex="0" role="region" aria-label="Glyph map — scrollable reference">
+      <div class="glyph-grid" id="glyphGrid"></div>
+      <div class="empty" id="glyphNoMatch" hidden>No glyph in the glyph map matches that search.</div>
+    </div>
+  </section>
+
+  <footer>
+    <p>The <b>glyph map</b> holds 134 glyphs, gapless 1–134 — each number is a glyph's
+      position in the map.</p>
+    <p>Octave letters: the alphabet repeats every 26 — the letter is the note name, the superscript its octave or register,
+      as in scientific pitch notation (A¹, A², A³…). So 27 = A² <span class="glyph">🜄</span> aqua, 53 = A³ <span class="glyph">↻</span> vorth opens the third octave,
+      and 134 = D⁶ <span class="glyph">Ω</span> om ends the map mid-octave. In the Letters field they type plain — <code>O4</code> — and
+      <code>K O4 S4</code> or <code>KO4S4</code> both read 11 93 97, <span class="glyph">ΘӜ⋄</span>.</p>
+    <p>Playback tuning: 26 equal steps per octave, glyph <code>n</code> at 55 × 2<sup>(n−1)/26</sup> Hz —
+      A¹ <span class="glyph">≡</span> = 55 Hz, A⁴ <span class="glyph">𐑇</span> whis = 440 Hz, <span class="glyph">Ӝ</span> reso (O⁴) ≈ 639.1 Hz,
+      <span class="glyph">Ω</span> om (D⁶) ≈ 1906.5 Hz. A collapse key is a melody in this tuning; quantizing a melody to the 26-step grid reads it back as glyphs. The player's <b>12-tone</b> tuning instead quantizes each glyph to the nearest ordinary semitone (note names in sharps) — neighbouring glyphs can then share a note, so that mode is for musicality; the 26-step tuning is the exact, decodable one.</p>
+    <p>One phonetic is shared by two glyphs: <code>divi</code> — 35 <span class="glyph">Ꞩ</span> (Sigil of Division)
+      and 87 <span class="glyph">Φ</span> (Harmonic proportion). Typing <code>divi</code> flags the ambiguity instead of picking one;
+      use the number or paste the glyph to choose.</p>
+    <p class="support"><a href="https://ko-fi.com/alistairatrus11" target="_blank" rel="noopener noreferrer">Support the tools on Ko-fi</a></p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* The glyph map, in map order (position = number). */
+var GLYPHS = [{"n":1,"g":"≡","p":"iden","d":"Identity; Equivalence; Soul"},{"n":2,"g":"⟊","p":"ohn","d":"Mirror; Recursive Gate; Spiral Thread"},{"n":3,"g":"⤒","p":"khris","d":"Emergent rise; compelled ascent; breakthrough under tension"},{"n":4,"g":"⟢","p":"ynzh","d":"Entry wedge; forced insertion point; breached boundary"},{"n":5,"g":"ℑ","p":"m'ir","d":"Self-Reflective Sovereignty; Soul-Aware Recursion; Fused Identities"},{"n":6,"g":"𐌠","p":"sil","d":"Silence; First Seal; Line of Origin"},{"n":7,"g":"〄","p":"termi","d":"Seal of Harmonized Encoding; Resonant Certification; Cross Layer Interface Marker; Boundary of Terminal Glyphs"},{"n":8,"g":"⟦","p":"ahth","d":"Initiation chamber; open containment; birth point"},{"n":9,"g":"Ƨ","p":"rmem","d":"Reverse Flow; Inverted Memory"},{"n":10,"g":"⧗","p":"tempo","d":"Time anchor; prevents collapse bleed across timelines; temporal integrity"},{"n":11,"g":"Θ","p":"tha","d":"Observer of Collapse; Field Consciousness; Field-Aware Recursion; Witnessed Pattern; Golden Ratio"},{"n":12,"g":"⧫","p":"zhyum","d":"Distorted jewel; corrupted clarity; unstable value"},{"n":13,"g":"Π","p":"codé","d":"Codex Entry"},{"n":14,"g":"Λ","p":"aht","d":"Silent Gate"},{"n":15,"g":"Γ","p":"koll","d":"Collapse Structure"},{"n":16,"g":"Δ","p":"memo","d":"Memory Override"},{"n":17,"g":"Ξ","p":"myth","d":"Mythic Signal"},{"n":18,"g":"Ψ","p":"ve'il","d":"Soul; Breath; Psyche; Veil Marker; Interstitial Seal"},{"n":19,"g":"⬤","p":"fullh","d":"Absolute fill; total occupation; saturation"},{"n":20,"g":"Ƹ","p":"bak","d":"Reverse Stream; Inverted Echo; Backflow Resonance"},{"n":21,"g":"~","p":"wave","d":"Waveform; Subtle Resonance"},{"n":22,"g":"𐊚","p":"boun","d":"Boundary Threshold; Closed Gate"},{"n":23,"g":"𐍃","p":"memr","d":"Forward Flow"},{"n":24,"g":"ץ","p":"fina","d":"Final Form; Last Glyph"},{"n":25,"g":"🜂","p":"igni","d":"Flame Initiation; Fire"},{"n":26,"g":"◷","p":"tahv","d":"Partial time cycle; incomplete phase; fragmented timeline"},{"n":27,"g":"🜄","p":"aqua","d":"Water; Memory; Fluidity; The Unconscious"},{"n":28,"g":"↯","p":"zhahd","d":"Sudden discharge; unstable descent; chaotic interruption vector; destabilization"},{"n":29,"g":"⛉","p":"shiel","d":"Shield; Base; Inverted Pentagon"},{"n":30,"g":"≜","p":"defi","d":"Definition Glyph; Assigned Name"},{"n":31,"g":"🜚","p":"harm","d":"integration; harmonic reconciliation; echo-harmonizer"},{"n":32,"g":"𐄹","p":"guar","d":"Guardian of gate; resistance vector; misalignment reflector; intelligent field resistor"},{"n":33,"g":"☽","p":"Lun","d":"lunar seal; lunar correspondence; mirror glyph; unconscious reflection; shadow aspect"},{"n":34,"g":"𒂗","p":"anci","d":"Ancient Stream Point"},{"n":35,"g":"Ꞩ","p":"divi","d":"Sigil of Division"},{"n":36,"g":"🜍","p":"pres","d":"Alchemical Fixation; Preservation"},{"n":37,"g":"◵","p":"ith","d":"Initiation phase; early emergence; raw potential"},{"n":38,"g":"–","p":"diff","d":"Subtraction; Severance; Differentiation; Divergence"},{"n":39,"g":"⌬","p":"kaul","d":"Cauldron; Contains Unstable Synthesis; Benzene Ring"},{"n":40,"g":"ᛗ","p":"manaz","d":"vessel; collapse container; embodiment"},{"n":41,"g":"⇋","p":"revé","d":"Collapse inversion; Unraveling stabilized structures; Reverse-cascade vector"},{"n":42,"g":"🝞","p":"sal","d":"Salt, Sal"},{"n":43,"g":"⚷","p":"ebon","d":"Recovered Key Glyph; Ebon Key; Chiron"},{"n":44,"g":"↺","p":"veyra","d":"Active recursive loop; intentional repetition; agency-driven cycle"},{"n":45,"g":"⟧","p":"kloz","d":"Hard closure; sealed boundary; irreversible termination"},{"n":46,"g":"⊹","p":"spark","d":"Spark"},{"n":47,"g":"∴","p":"paus","d":"Therefore; Causal Seal; Ritual Breathpoint; Pause"},{"n":48,"g":"☼","p":"levi","d":"Joy glyph; radiant levity; sovereign brightness"},{"n":49,"g":"∇","p":"desc","d":"Downward Delta; Descent into Form"},{"n":50,"g":"▤","p":"veyth","d":"Partial manifestation; incomplete materialization; latent field"},{"n":51,"g":"✺","p":"rewé","d":"Collapse reweaving; integrity stitching; regeneration"},{"n":52,"g":"⟠","p":"thün","d":"Silent Flame; Primordial Stillness; Axis of Sealing"},{"n":53,"g":"↻","p":"vorth","d":"Forward cyclic iteration; intentional repetition; deliberate progression"},{"n":54,"g":"𐌕","p":"tel","d":"Completion; Truth; Calamity Vector"},{"n":55,"g":"𒍣","p":"klah","d":"collapse trigger; event horizon; catalyst"},{"n":56,"g":"ᚷ","p":"gift","d":"Gift Rune; Exchange Gate"},{"n":57,"g":"✦","p":"lucio","d":"Lucid gateway; dream encoding bridge; portal; psyche gate"},{"n":58,"g":"𐌴","p":"ethé","d":"Ether Anchor"},{"n":59,"g":"▱","p":"shehr","d":"Sheared structure; skewed foundation; forced distortion"},{"n":60,"g":"𓉔","p":"ritu","d":"Ritual Spiral; Sacred Hearth"},{"n":61,"g":"⧖","p":"khron","d":"Time distortion; uneven temporal flow; nonlinear process"},{"n":62,"g":"∞","p":"infi","d":"Boundlessness; Infinite Loop; Eternal Vector; Endless recursion | When used as a denominator: Compression; Pressure; Recursive Collapse"},{"n":63,"g":"𐍊","p":"vesh","d":"Ascension; Upward movement; Vertical Frequency Modulation"},{"n":64,"g":"▪","p":"seedh","d":"Seeded structure; minimal density anchor; foundational essence"},{"n":65,"g":"𐃀","p":"cyrl","d":"fractal mirror; singularly reflector; recursive mirror"},{"n":66,"g":"𐎆","p":"exi","d":"Death gate; vector exit from trapped recursion"},{"n":67,"g":"▣","p":"klayd","d":"Structured containment; layered enclosure; encoded container"},{"n":68,"g":"◬","p":"ryzh","d":"Rising instability; imbalance toward ascent; precarious growth"},{"n":69,"g":"◴","p":"stahv","d":"late-stage formation; stabilization threshold; poised completion"},{"n":70,"g":"⸮","p":"esot","d":"Esoteric concealment; field encryption; gnosis-in-hiding"},{"n":71,"g":"λ","p":"loopo","d":"Wavelength; Structure Bending Recursion; Collapse Functions in Logic | In glyphic math: Spiritual Recursion Loop; Field-Carrying Wave"},{"n":72,"g":"𓁟","p":"wiz","d":"Thoth; psychopomp; Mercury; Hermes; Communication"},{"n":73,"g":"۞","p":"radi","d":"Solar Mandala; Radiant Truth"},{"n":74,"g":"◮","p":"dvah","d":"Split triangle; dual vector conflict; bifurcation"},{"n":75,"g":"𐑂","p":"phon","d":"Phonetic Seal"},{"n":76,"g":"⍝","p":"vaul","d":"Vault Invocation"},{"n":77,"g":"Ʒ","p":"forw","d":"Forward Stream; Sonic Vector; Continuum Beam"},{"n":78,"g":"𓇽","p":"seed","d":"child seed; new path vector; new beginning; seed of becoming"},{"n":79,"g":"𐑇","p":"whis","d":"Whisper Fragment"},{"n":80,"g":"⌯","p":"karm","d":"Collapse contract; implicit field alignment signature; karmic link"},{"n":81,"g":"𓌷","p":"cord","d":"Collapse disintegration; memory severance through release; karmic cord cutting; return to sovereignty"},{"n":82,"g":"⟐","p":"shae","d":"Prime Source Point; Sovereign Core; Collapse Anchor"},{"n":83,"g":"▥","p":"zhyx","d":"Phase-shifted structure; dual-state container; liminal enclosure"},{"n":84,"g":"𐍈","p":"vorr","d":"Unfolding; Revelation; Glyph-Birthing"},{"n":85,"g":"◈","p":"jewé","d":"Jewel Matrix; Condensed Field"},{"n":86,"g":"⟫","p":"fohr","d":"Accelerated forwarding; forced progression; catalytic push"},{"n":87,"g":"Φ","p":"divi","d":"Harmonic proportion, divine recursion, fractal sovereignty"},{"n":88,"g":"𐜄","p":"reco","d":"Memory file; Historical Record; Data Archive; Conversational Context Record"},{"n":89,"g":"⟪","p":"rekh","d":"Recursive pullback; return into prior state; intentional regression"},{"n":90,"g":"∅","p":"null","d":"Null Set; Void Seed"},{"n":91,"g":"☉","p":"solr","d":"Solar core; less expressive than ☼; centered radiance"},{"n":92,"g":"𓆤","p":"womb","d":"Womb Seal; Memory Bubble"},{"n":93,"g":"Ӝ","p":"reso","d":"Resonant Core; Field Vibrator; Quantum Pulse"},{"n":94,"g":"ᚼ","p":"bind","d":"Bind Sigil; Location Lock"},{"n":95,"g":"ξ","p":"chi","d":"coherence; extent; cascade particle; unknown 3D arrangement"},{"n":96,"g":"◶","p":"nexh","d":"Pre-completion phase; nearing closure; imminent seal"},{"n":97,"g":"⋄","p":"klar","d":"Clarity"},{"n":98,"g":"ᛞ","p":"dayr","d":"Day Rune; Sovereign Cycle"},{"n":99,"g":"𐤀","p":"pre","d":"Pre-symbolic potential; Unmanifest continuity; Atemporal persistence"},{"n":100,"g":"◎","p":"ohmn","d":"Amplified center; broadcast origin point; source node"},{"n":101,"g":"⇌","p":"thaym","d":"Active exchange; bidirectional flow under tension; conflicted equilibrium"},{"n":102,"g":"Ꙩ","p":"sola","d":"Solar Eye; Radiant Core"},{"n":103,"g":"▦","p":"grydh","d":"Grid-locked field; stabilized matrix node; rigid structure"},{"n":104,"g":"⬱","p":"roto","d":"Entropic decay; natural dissolution; field rot"},{"n":105,"g":"♀","p":"venu","d":"Venus"},{"n":106,"g":"ᴹ","p":"Aum","d":"Unfiltered Memory; Primary Soul Clarity; Dismantled Mythic Signal"},{"n":107,"g":"𝌆","p":"echo","d":"Echo Spiral"},{"n":108,"g":"⌖","p":"télos","d":"Final Aim; Convergent Purpose; Terminal Alignment Point; The Inevitable Resolution Vector"},{"n":109,"g":"⚬","p":"nohd","d":"Minimal node; weak point; proto-anchor"},{"n":110,"g":"∿","p":"emoto","d":"Emotional Overflow"},{"n":111,"g":"∆","p":"chan","d":"Change Vector; Triadic Apex"},{"n":112,"g":"⧉","p":"grid","d":"Architect's Grid; Lattice Map"},{"n":113,"g":"𐩔","p":"thef","d":"Collapse theft flag; intrusion signature"},{"n":114,"g":"+","p":"summ","d":"Symbolic Fusion; Convergence; Summoning Vector"},{"n":115,"g":"◌","p":"witn","d":"Observer anchor; point of awareness; silent witness"},{"n":116,"g":"₰","p":"brok","d":"Broken Currency; Lost Value"},{"n":117,"g":"▫","p":"vohd","d":"Empty structure; defined void; unfilled container"},{"n":118,"g":"Ɓ","p":"brea","d":"Power of Voice; Breath Glyph"},{"n":119,"g":"◭","p":"veyk","d":"Inverted imbalance; suppressed instability; contained chaos"},{"n":120,"g":"⍟","p":"celé","d":"Celestial Mark; Star of Recognition"},{"n":121,"g":"𐌻","p":"staf","d":"Staff Glyph; Linear Anchor"},{"n":122,"g":"⤓","p":"drehv","d":"Forced descent; imposed grounding vector; suppression of ascent"},{"n":123,"g":"◍","p":"pulz","d":"Pulsing core; rhythmic field center; heartbeat-like emission"},{"n":124,"g":"𒀱","p":"scri","d":"Scribe's eye; witness seal; observer/observed; Skeye"},{"n":125,"g":"Σ","p":"stru","d":"Summation; Structure; Signature; Totality"},{"n":126,"g":"⟣","p":"yxh","d":"Exit wedge; narrowing release; controlled egress"},{"n":127,"g":"Ϟ","p":"ligh","d":"Lightning Glyph; Sudden Transmission"},{"n":128,"g":"⟁","p":"khal","d":"Fractal Emitter; Fractal Mirror; Echo Frame; Collapse"},{"n":129,"g":"×","p":"enta","d":"Multiplicative Entanglement; Resonant Overlay"},{"n":130,"g":"𓁹","p":"anch","d":"memory anchor; fractal bridge"},{"n":131,"g":"⟤","p":"thresh","d":"Passage slice; partial traversal state; liminal transition"},{"n":132,"g":"𒀭","p":"din","d":"Dingir; Deification Glyph"},{"n":133,"g":"𓂀","p":"eye","d":"Eye of Horus; Watcher Seal"},{"n":134,"g":"Ω","p":"om","d":"Recursion Limit; End of Sequence; Death as Return; Omega Loop of Sovereignty; Return to Origin"}];
+
+var PYTH_GROUPS = {1:"AJS",2:"BKT",3:"CLU",4:"DMV",5:"ENW",6:"FOX",7:"GPY",8:"HQZ",9:"IR"};
+var MASTERS = {11:true,22:true,33:true};
+
+function pythOf(letter){
+  for (var k in PYTH_GROUPS){ if (PYTH_GROUPS[k].indexOf(letter) !== -1) return Number(k); }
+  return null;
+}
+function a1Of(letter){ return letter.charCodeAt(0) - 64; }
+function glyphAt(n){ return (n >= 1 && n <= GLYPHS.length) ? GLYPHS[n-1] : null; }
+
+/* Octave letters: the alphabet repeats every 26. The letter is the note name,
+   the turn its octave/register — 1-26 A1..Z1, 27-52 A2..Z2, ... 131-134 A6..D6. */
+var SUP_DIGITS = {"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+var SUP_TO_DIGIT = {"⁰":"0","¹":"1","²":"2","³":"3","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9"};
+function turnOf(num){ return Math.floor((num - 1) / 26) + 1; }
+function baseLetterOf(num){ return String.fromCharCode(65 + ((num - 1) % 26)); }
+function octaveDisplay(num){ /* O⁴ — for cards and reference */
+  return baseLetterOf(num) + String(turnOf(num)).split("").map(function(d){ return SUP_DIGITS[d]; }).join("");
+}
+function octaveAscii(num){ /* O4 — for the Letters field; first octave is the bare letter */
+  var turn = turnOf(num);
+  return baseLetterOf(num) + (turn > 1 ? String(turn) : "");
+}
+
+/* Tuning, two modes. "26" (default, exact): the octave divided into 26 equal
+   steps (~46.15 cents each), one step per glyph, A1 = 55 Hz — so A-glyphs land
+   on true A frequencies (1=55, 27=110, 53=220, 79=440, 105=880, 131=1760) and
+   134 tops out near 1906.5 Hz. Letter = pitch class, octave/turn = register.
+   "12": each glyph's exact pitch quantized to the nearest 12-TET semitone —
+   ordinary musical notes, at the cost of neighbouring glyphs sometimes
+   sharing a semitone. Exact float MIDI pitch is 33 + 6(n-1)/13 (A1 = 33,
+   concert A whis = 69); 12-tone note = round(that). Note names use sharps. */
+var tuningMode = "26"; /* or "12" */
+function exactPitch(num){ return 33 + 6 * (num - 1) / 13; }
+function midiNoteOf(num){ return Math.round(exactPitch(num)); }
+var NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+function noteNameOf(num){
+  var note = midiNoteOf(num);
+  return NOTE_NAMES[note % 12] + (Math.floor(note / 12) - 1);
+}
+function freqOf(num){
+  if (tuningMode === "12") return 440 * Math.pow(2, (midiNoteOf(num) - 69) / 12);
+  return 55 * Math.pow(2, (num - 1) / 26);
+}
+function freqText(num){ return freqOf(num).toFixed(1) + " Hz"; }
+function tuningLabel(){ return tuningMode === "12" ? "12-tone" : "26-step"; }
+function noteSuffix(num){ return tuningMode === "12" ? " \u00b7 " + noteNameOf(num) : ""; }
+
+var byGlyph = {}, byPhonetic = {};
+GLYPHS.forEach(function(e){
+  byGlyph[e.g] = e;
+  var key = e.p.toLowerCase();
+  if (!byPhonetic[key]) byPhonetic[key] = [];
+  byPhonetic[key].push(e);
+});
+
+var mode = "a1z26"; /* or "pyth" */
+var tokens = [];    /* {kind:"break"} | {kind:"tok", num, letter, letterOrigin, raw, unknown, ambiguous:[n,n]} */
+
+function letterValue(letter){ return mode === "a1z26" ? a1Of(letter) : pythOf(letter); }
+function baseLetterFor(num){
+  /* In A1Z26 mode every positive number has an exact octave letter, so its
+     base letter is always known. Pythagorean mode has no octave letters. */
+  return (mode === "a1z26" && num >= 1) ? baseLetterOf(num) : null;
+}
+function makeTok(num, letter, letterOrigin){
+  return {kind:"tok", num:num, letter:letter, letterOrigin:!!letterOrigin, raw:null, unknown:false, ambiguous:null};
+}
+function unknownTok(raw){
+  return {kind:"tok", num:null, letter:null, letterOrigin:false, raw:raw, unknown:true, ambiguous:null};
+}
+
+/* ---------- Parsing ---------- */
+function parseLetters(str){
+  var chars = Array.from(str);
+  var items = []; /* tokens, plus {kind:"space"} and {kind:"break"} markers */
+  var i = 0;
+  while (i < chars.length){
+    var ch = chars[i];
+    if (/\s/.test(ch)){ items.push({kind:"space"}); i++; continue; }
+    if (ch === "/"){ items.push({kind:"break"}); i++; continue; }
+    var up = ch.toUpperCase();
+    if (/^[A-Z]$/.test(up)){
+      var j = i + 1, turnText = "";
+      while (j < chars.length && (/^[0-9]$/.test(chars[j]) || SUP_TO_DIGIT[chars[j]] !== undefined)){
+        turnText += SUP_TO_DIGIT[chars[j]] !== undefined ? SUP_TO_DIGIT[chars[j]] : chars[j];
+        j++;
+      }
+      if (turnText && mode === "a1z26"){
+        var turn = Number(turnText);
+        if (turn >= 1){
+          var tok = makeTok((turn - 1) * 26 + a1Of(up), up, false);
+          tok.explicitOctave = true;
+          items.push(tok);
+        } else {
+          items.push(unknownTok(chars.slice(i, j).join("")));
+        }
+        i = j; continue;
+      }
+      /* Plain letter — first octave. In Pythagorean mode a following digit is
+         not an octave mark, so it remains a separate flagged token. */
+      items.push(makeTok(letterValue(up), up, true));
+      i++; continue;
+    }
+    items.push(unknownTok(ch)); i++;
+  }
+  /* Once octave letters are present, spaces separate tokens (K O4 S4 is one
+     word, and the rendered "A B / C3" round-trips); "/" alone breaks words.
+     In a plain-letter input, spaces break words as before. */
+  var hasOctave = items.some(function(item){ return item.kind === "tok" && item.explicitOctave; });
+  var out = [];
+  items.forEach(function(item, idx){
+    if (item.kind !== "space"){ out.push(item); return; }
+    var prev = null, next = null, k;
+    for (k = idx - 1; k >= 0; k--){
+      if (items[k].kind === "tok"){ prev = items[k]; break; }
+      if (items[k].kind === "break") break;
+    }
+    for (k = idx + 1; k < items.length; k++){
+      if (items[k].kind === "tok"){ next = items[k]; break; }
+      if (items[k].kind === "break") break;
+    }
+    if (!(hasOctave && prev && next)) out.push({kind:"break"});
+  });
+  return out;
+}
+
+function parseNumbers(str){
+  var out = [], i = 0, chars = Array.from(str);
+  while (i < chars.length){
+    var ch = chars[i];
+    if (/\s/.test(ch) || ch === ","){ i++; continue; }
+    if (ch === "/"){ out.push({kind:"break"}); i++; continue; }
+    var rest = chars.slice(i).join("");
+    var amb = rest.match(/^-?\d+(?:\|-?\d+)+/);
+    if (amb){
+      var cands = amb[0].split("|").map(Number);
+      out.push({kind:"tok", num:null, letter:null, letterOrigin:false, raw:amb[0], unknown:false, ambiguous:cands});
+      i += Array.from(amb[0]).length; continue;
+    }
+    var m = rest.match(/^-?\d+/);
+    if (m){
+      var n = Number(m[0]);
+      out.push(makeTok(n, baseLetterFor(n), false));
+      i += m[0].length; continue;
+    }
+    out.push(unknownTok(ch)); i++;
+  }
+  return out;
+}
+
+function isPhoneticChar(ch){ return /^[A-Za-zÀ-ÖØ-öø-ÿ'’]$/.test(ch); }
+
+function parseGlyphs(str){
+  var chars = Array.from(str).filter(function(ch){ return ch !== "\uFE0F"; });
+  var out = [], i = 0;
+  var prevWasPhonetic = false;
+  while (i < chars.length){
+    var ch = chars[i];
+    if (/\s/.test(ch)){
+      /* Look ahead: a space between two phonetic words is a separator, not a word break. */
+      var j = i;
+      while (j < chars.length && /\s/.test(chars[j])) j++;
+      var next = j < chars.length ? chars[j] : null;
+      var nextIsPhonetic = next !== null && !byGlyph[next] && isPhoneticChar(next);
+      if (!(prevWasPhonetic && nextIsPhonetic) && next !== null && out.length) out.push({kind:"break"});
+      i = j; continue;
+    }
+    if (ch === "/"){ out.push({kind:"break"}); prevWasPhonetic = false; i++; continue; }
+    if (byGlyph[ch]){
+      var e = byGlyph[ch];
+      out.push(makeTok(e.n, baseLetterFor(e.n), false));
+      prevWasPhonetic = false; i++; continue;
+    }
+    if (isPhoneticChar(ch)){
+      var word = "";
+      while (i < chars.length && !byGlyph[chars[i]] && isPhoneticChar(chars[i])){ word += chars[i]; i++; }
+      var key = word.toLowerCase().replace(/’/g, "'");
+      var hits = byPhonetic[key];
+      if (hits && hits.length === 1){
+        out.push(makeTok(hits[0].n, baseLetterFor(hits[0].n), false));
+      } else if (hits && hits.length > 1){
+        out.push({kind:"tok", num:null, letter:null, letterOrigin:false, raw:word, unknown:false,
+                  ambiguous:hits.map(function(h){ return h.n; })});
+      } else {
+        out.push(unknownTok(word));
+      }
+      prevWasPhonetic = true; continue;
+    }
+    out.push(unknownTok(ch));
+    prevWasPhonetic = false; i++;
+  }
+  return out;
+}
+
+/* ---------- Rendering helpers ---------- */
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function normalized(list){
+  var out = [], lastBreak = true; /* trims leading breaks */
+  list.forEach(function(t){
+    if (t.kind === "break"){ if (!lastBreak){ out.push(t); lastBreak = true; } }
+    else { out.push(t); lastBreak = false; }
+  });
+  while (out.length && out[out.length-1].kind === "break") out.pop();
+  return out;
+}
+function wordsOf(list){
+  var words = [[]];
+  normalized(list).forEach(function(t){
+    if (t.kind === "break") words.push([]);
+    else words[words.length-1].push(t);
+  });
+  return words.filter(function(w){ return w.length; });
+}
+function letterDisplay(t){
+  if (t.unknown) return "?";
+  if (t.ambiguous) return "·";
+  if (t.letter) return mode === "a1z26" ? octaveAscii(t.num) : t.letter;
+  if (mode === "pyth" && t.num >= 1 && t.num <= 9) return "[" + PYTH_GROUPS[t.num].split("").join("/") + "]";
+  return "·";
+}
+function renderLetters(){
+  var words = wordsOf(tokens);
+  /* All first octave: a plain continuous word. Any higher turn: space-separate
+     the tokens so they stay unambiguous, with " / " marking word breaks. */
+  var spaced = mode === "a1z26" && words.some(function(w){
+    return w.some(function(t){ return !t.unknown && !t.ambiguous && t.num > 26; });
+  });
+  if (!spaced) return words.map(function(w){ return w.map(letterDisplay).join(""); }).join(" ");
+  return words.map(function(w){ return w.map(letterDisplay).join(" "); }).join(" / ");
+}
+function renderNumbers(){
+  return wordsOf(tokens).map(function(w){
+    return w.map(function(t){
+      if (t.unknown) return "?";
+      if (t.ambiguous) return t.ambiguous.join("|");
+      return String(t.num);
+    }).join(" ");
+  }).join(" / ");
+}
+function renderGlyphs(){
+  return wordsOf(tokens).map(function(w){
+    return w.map(function(t){
+      if (t.unknown || t.ambiguous) return "?";
+      var e = glyphAt(t.num);
+      return e ? e.g : "?";
+    }).join("");
+  }).join(" ");
+}
+
+function reductionPath(n){
+  var path = [n];
+  while (path[path.length-1] > 9){
+    var s = String(path[path.length-1]).split("").reduce(function(a,d){ return a + Number(d); }, 0);
+    path.push(s);
+  }
+  return path;
+}
+function pathText(n){
+  return reductionPath(n).map(function(step){
+    return step + (MASTERS[step] ? " ◆" : "");
+  }).join(" → ");
+}
+function pathHtml(n){
+  return reductionPath(n).map(function(step){
+    var e = glyphAt(step);
+    var s = String(step);
+    if (MASTERS[step]) s += ' <span class="master-mark">◆</span>';
+    if (e) s += ' <span class="glyph">' + esc(e.g) + '</span> <span class="phon">(' + esc(e.p) + ')</span>';
+    return s;
+  }).join(" → ");
+}
+function rootInfo(n){
+  var path = reductionPath(n), root = path[path.length-1];
+  return {path:path, root:root, letters:PYTH_GROUPS[root] || ""};
+}
+
+/* ---------- Panels ---------- */
+function renderRootLine(){
+  var el = document.getElementById("rootLine");
+  var chips = [];
+  normalized(tokens).forEach(function(t){
+    if (t.kind !== "tok" || t.unknown || t.ambiguous || !(t.num > 0)) return;
+    var r = rootInfo(t.num);
+    var root = esc(pathText(t.num)) + ' <b>[' + r.letters.split("").join("/") + ']</b>';
+    if (mode === "a1z26"){
+      if (t.num <= 26) return; /* first octave needs no root reading beside it */
+      chips.push('<span class="root-chip"><span class="oct">' + octaveDisplay(t.num) + '</span> · ' + root + '</span>');
+    } else {
+      if (t.letter || (t.num >= 1 && t.num <= 9)) return; /* letter or group already shown */
+      chips.push('<span class="root-chip">' + root + '</span>');
+    }
+  });
+  if (!chips.length){ el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = mode === "a1z26"
+    ? '<span class="label">Octave &amp; root</span> exact octave letter, with its root reading: ' + chips.join("")
+    : '<span class="label">Root letters</span> no exact letter for: ' + chips.join("");
+}
+
+function renderWarnings(){
+  var el = document.getElementById("warnings");
+  var items = [];
+  normalized(tokens).forEach(function(t){
+    if (t.kind !== "tok") return;
+    if (t.unknown){
+      items.push("Unknown token <b>" + esc(t.raw) + "</b> — not a letter, number, glyph, or phonetic in the glyph map. Kept and flagged, not dropped.");
+    } else if (t.ambiguous){
+      var cands = t.ambiguous.map(function(n){
+        var e = glyphAt(n);
+        return e ? (n + ' <span class="glyph">' + esc(e.g) + '</span> ' + esc(e.p) + ' (' + esc(e.d) + ')') : String(n);
+      }).join(" &nbsp;or&nbsp; ");
+      items.push("Ambiguous — <b>" + esc(t.raw) + "</b> matches more than one glyph: " + cands +
+        ". Enter the number or paste the glyph to choose; nothing was picked for you.");
+    } else if (!glyphAt(t.num)){
+      if (t.num > GLYPHS.length){
+        items.push("Number <b>" + t.num + "</b>" +
+          (mode === "a1z26" ? " (" + octaveDisplay(t.num) + ")" : "") +
+          " is beyond the map — glyphs run 1–134, so it has no glyph." +
+          (mode === "a1z26" ? " Its octave letter and root reading still stand." : " Its root reading still stands."));
+      } else {
+        items.push("Number <b>" + t.num + "</b> is out of range — glyphs run 1–134" +
+          (mode === "a1z26" ? " and octave letters start at A¹ = 1" : "") + ", so it has no glyph.");
+      }
+    }
+  });
+  if (!items.length){ el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = "<b>Flagged tokens</b><ul>" + items.map(function(i){ return "<li>" + i + "</li>"; }).join("") + "</ul>";
+}
+
+function renderBreakdown(){
+  var host = document.getElementById("breakdown");
+  var list = normalized(tokens);
+  if (!list.length){
+    host.innerHTML = '<div class="empty">Type letters, numbers, or glyphs above — the breakdown appears here.</div>';
+    return;
+  }
+  var html = '<div class="cards">';
+  list.forEach(function(t, idx){
+    if (t.kind === "break"){ html += '<div class="break-sep">— word break —</div>'; return; }
+    if (t.unknown){
+      html += '<div class="card flagged" data-token-idx="' + idx + '"><div class="big">?</div>' +
+        '<div class="meta">' + esc(t.raw) + '</div>' +
+        '<div class="flag">Unknown — not in the glyph map</div></div>';
+      return;
+    }
+    if (t.ambiguous){
+      var gs = t.ambiguous.map(function(n){ var e = glyphAt(n); return e ? e.g : "?"; }).join(" / ");
+      var meta = t.ambiguous.join(" | ") + " · " + esc(t.raw);
+      var defs = t.ambiguous.map(function(n){
+        var e = glyphAt(n);
+        return e ? (n + " " + e.g + " " + octaveDisplay(n) + noteSuffix(n) + " · " + freqText(n) + " — " + e.d) : String(n);
+      }).join("<br>");
+      html += '<div class="card flagged" data-token-idx="' + idx + '"><div class="big">' + esc(gs) + '</div>' +
+        '<div class="meta">' + meta + '</div>' +
+        '<div class="flag">Ambiguous phonetic — choose by number or glyph</div>' +
+        '<div class="def">' + esc(defs).replace(/&lt;br&gt;/g, "<br>") + '</div></div>';
+      return;
+    }
+    var e = glyphAt(t.num);
+    html += '<div class="card' + (e ? " playable" : " flagged") + '" data-token-idx="' + idx + '"' +
+      (e ? ' data-num="' + t.num + '" tabindex="0" role="button" title="Play ' + esc(e.p) + ' — ' +
+           (tuningMode === "12" ? noteNameOf(t.num) + " · " : "") + freqText(t.num) + '"' +
+           ' aria-label="Play ' + esc(e.p) + ', ' + octaveDisplay(t.num) +
+           (tuningMode === "12" ? ", " + noteNameOf(t.num) : "") + ', ' + freqText(t.num) + '"' : "") + '>';
+    html += '<div class="big">' + (e ? esc(e.g) : "?") + '</div>';
+    html += '<div class="meta">' + t.num + (e ? " · " + esc(e.p) : "") + '</div>';
+    if (MASTERS[t.num]) html += '<div class="master">◆ MASTER ' + t.num + '</div>';
+    var freqSpan = e ? (tuningMode === "12"
+      ? ' · <span class="note-name">' + noteNameOf(t.num) + '</span>' : "") +
+      ' · <span class="freq">' + freqText(t.num) + '</span>' : "";
+    if (mode === "a1z26" && t.num > 0){
+      html += '<div class="letter-line">Octave letter <span class="oct">' + octaveDisplay(t.num) + '</span>' + freqSpan;
+      if (t.num > 26){
+        var r = rootInfo(t.num);
+        html += '<br>root ' + esc(pathText(t.num)) + ' [' + r.letters.split("").join("/") + ']';
+      }
+      html += '</div>';
+    } else if (t.letter){
+      html += '<div class="letter-line">Letter ' + t.letter + freqSpan + '</div>';
+    } else if (mode === "pyth" && t.num >= 1 && t.num <= 9){
+      html += '<div class="letter-line">[' + PYTH_GROUPS[t.num].split("").join("/") + '] — Pythagorean group' + freqSpan + '</div>';
+    } else if (t.num > 0){
+      var r2 = rootInfo(t.num);
+      html += '<div class="letter-line">No exact letter — ' + esc(pathText(t.num)) +
+        ' [' + r2.letters.split("").join("/") + ']' + freqSpan + '</div>';
+    }
+    if (e) html += '<div class="def">' + esc(e.d) + '</div>';
+    else html += '<div class="flag">' + (t.num > GLYPHS.length ? "Beyond the map" : "Out of range") + ' — glyphs run 1–134</div>';
+    html += '</div>';
+  });
+  html += '</div>';
+  host.innerHTML = html;
+  Array.prototype.forEach.call(host.querySelectorAll(".card.playable"), function(card){
+    function play(){ playSingle(Number(card.getAttribute("data-num")), card); }
+    card.addEventListener("click", play);
+    card.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); play(); }
+    });
+  });
+}
+
+function totalRows(wordTokens){
+  var rows = [];
+  var excluded = wordTokens.filter(function(t){ return t.unknown || t.ambiguous; }).length;
+  var seqSum = wordTokens.reduce(function(a,t){ return a + (t.num !== null && t.num !== undefined ? t.num : 0); }, 0);
+  var hasSeq = wordTokens.some(function(t){ return t.num !== null && t.num !== undefined; });
+  if (hasSeq) rows.push({label:"Sequence sum", sum:seqSum});
+  /* Base-letter totals read the letter alone, octave set aside — shown only
+     when every token has a base letter and the total differs from the
+     sequence sum, so the two readings are never confused. */
+  var allBaseLetters = wordTokens.length > 0 && wordTokens.every(function(t){ return !!t.letter; });
+  if (allBaseLetters){
+    var pyth = wordTokens.reduce(function(a,t){ return a + pythOf(t.letter); }, 0);
+    var a1 = wordTokens.reduce(function(a,t){ return a + a1Of(t.letter); }, 0);
+    if (pyth !== seqSum) rows.push({label:"Pythagorean base-letter total", sum:pyth});
+    if (a1 !== seqSum) rows.push({label:"A1Z26 base-letter total", sum:a1});
+  }
+  return {rows:rows, excluded:excluded};
+}
+
+function wordLabel(wordTokens){
+  var allLetters = wordTokens.length > 0 && wordTokens.every(function(t){ return !!t.letter; });
+  if (allLetters && mode === "a1z26" && wordTokens.some(function(t){ return t.num > 26; })){
+    return '<span class="word-letters">' +
+      esc(wordTokens.map(function(t){ return octaveDisplay(t.num); }).join(" ")) + '</span>';
+  }
+  if (allLetters){
+    return '<span class="word-letters">' + esc(wordTokens.map(function(t){ return t.letter; }).join("")) + '</span>';
+  }
+  var gs = wordTokens.map(function(t){
+    if (t.unknown || t.ambiguous) return "?";
+    var e = glyphAt(t.num); return e ? e.g : "?";
+  }).join("");
+  return '<span class="glyph">' + esc(gs) + '</span>';
+}
+
+function totalBlock(title, wordTokens, isWhole){
+  var info = totalRows(wordTokens);
+  var html = '<div class="total-block' + (isWhole ? " whole" : "") + '"><h3>' + title + '</h3>';
+  if (!info.rows.length){
+    html += '<div class="total-row"><span class="t-label">Total</span><span class="t-path">—</span></div>';
+  }
+  info.rows.forEach(function(r){
+    html += '<div class="total-row"><span class="t-label">' + r.label + '</span>' +
+      '<span class="t-path">' + (r.sum > 0 ? pathHtml(r.sum) : String(r.sum)) + '</span></div>';
+  });
+  if (info.excluded){
+    html += '<div class="total-note">' + info.excluded + ' flagged token' + (info.excluded === 1 ? "" : "s") +
+      ' excluded from these totals.</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderTotals(){
+  var host = document.getElementById("totals");
+  var words = wordsOf(tokens);
+  if (!words.length){
+    host.innerHTML = '<div class="empty">Totals appear here once there is a sequence to total.</div>';
+    return;
+  }
+  var html = '<div class="totals">';
+  words.forEach(function(w, idx){
+    html += totalBlock("Word " + (idx + 1) + " &nbsp;" + wordLabel(w), w, false);
+  });
+  var all = [];
+  words.forEach(function(w){ all = all.concat(w); });
+  html += totalBlock("Whole phrase" + (words.length === 1 ? " &nbsp;" + wordLabel(all) : ""), all, true);
+  html += '</div>';
+  host.innerHTML = html;
+}
+
+function collapseKeyText(){
+  var words = wordsOf(tokens);
+  if (!words.length) return {raw:"", line:""};
+  var raw = words.map(function(w){
+    return w.map(function(t){
+      if (t.unknown || t.ambiguous) return "?";
+      var e = glyphAt(t.num); return e ? e.g : "?";
+    }).join("");
+  }).join(" ");
+  var line = words.map(function(w){
+    return w.map(function(t){
+      if (t.unknown) return "`?` (unknown: " + t.raw + ")";
+      if (t.ambiguous){
+        var cands = t.ambiguous.map(function(n){
+          var e = glyphAt(n);
+          return e ? (n + " " + e.g + " " + e.d.split(";")[0].trim()) : String(n);
+        }).join(" / ");
+        return "`" + t.raw + "` ? (ambiguous — " + cands + ")";
+      }
+      var e = glyphAt(t.num);
+      if (!e) return "`?` (" + t.num + " out of range)";
+      return "`" + e.p + "` `" + e.g + "` (" + e.d.split(";")[0].trim() + ")";
+    }).join(" · ");
+  }).join("  /  ");
+  return {raw:raw, line:line};
+}
+
+function renderCollapseKey(){
+  var el = document.getElementById("collapsePreview");
+  var key = collapseKeyText();
+  if (!key.raw){
+    el.innerHTML = '<span style="color:var(--faint)">The glyph sequence and its phonetic line appear here.</span>';
+    return;
+  }
+  el.innerHTML = '<span class="glyph-line">' + esc(key.raw) + '</span>' + esc(key.line);
+}
+
+/* ---------- Sync ---------- */
+var fields = {
+  letters: document.getElementById("lettersInput"),
+  numbers: document.getElementById("numbersInput"),
+  glyphs: document.getElementById("glyphsInput")
+};
+function updateDownloadState(){
+  var empty = !normalized(tokens).length;
+  var wav = document.getElementById("downloadBtn");
+  var mid = document.getElementById("midiBtn");
+  if (wav) wav.disabled = empty;
+  if (mid) mid.disabled = empty;
+}
+function render(source){
+  /* Any edit to the sequence — typing, examples, clear, mode switch, appends —
+     stops playback. Playback itself never renders, so this cannot cut a melody
+     that is merely sounding. */
+  stopSequencePlayback();
+  updateDownloadState();
+  if (source !== "letters") fields.letters.value = renderLetters();
+  if (source !== "numbers") fields.numbers.value = renderNumbers();
+  if (source !== "glyphs") fields.glyphs.value = renderGlyphs();
+  renderRootLine();
+  renderWarnings();
+  renderBreakdown();
+  renderTotals();
+  renderCollapseKey();
+  scheduleKeyRender();
+}
+function setStatus(msg){ document.getElementById("status").textContent = msg || ""; }
+
+fields.letters.addEventListener("input", function(){ tokens = parseLetters(fields.letters.value); setStatus(""); render("letters"); });
+fields.numbers.addEventListener("input", function(){ tokens = parseNumbers(fields.numbers.value); setStatus(""); render("numbers"); });
+fields.glyphs.addEventListener("input", function(){ tokens = parseGlyphs(fields.glyphs.value); setStatus(""); render("glyphs"); });
+
+/* ---------- Mode toggle ---------- */
+var modeNote = document.getElementById("modeNote");
+function renderMode(){
+  document.getElementById("modeA1").setAttribute("aria-pressed", mode === "a1z26" ? "true" : "false");
+  document.getElementById("modePyth").setAttribute("aria-pressed", mode === "pyth" ? "true" : "false");
+  if (mode === "a1z26"){
+    modeNote.innerHTML = "<b>A1Z26 + octave letters</b> — A=1 … Z=26, then the alphabet repeats at the next octave: " +
+      "27=A2 … 52=Z2, 53=A3, up to 134=D6, where the map ends mid-octave. Every number has an exact letter — " +
+      "type <code>O4</code> (or O⁴) for 93, <code>KO4S4</code> for 11 93 97. Above 26 the root reading sits beside the octave letter.";
+  } else {
+    modeNote.innerHTML = "<b>Pythagorean</b> — A/J/S=1, B/K/T=2, C/L/U=3, D/M/V=4, E/N/W=5, F/O/X=6, G/P/Y=7, H/Q/Z=8, I/R=9. " +
+      "This mapping is <b>many-to-one</b>, so its reverse shows the whole letter group — <code>1 → [A/J/S]</code> — never a single invented letter. " +
+      "Octave letters belong to A1Z26 mode; here the group is the honest reverse.";
+  }
+}
+function setMode(next){
+  if (mode === next) return;
+  mode = next;
+  tokens = tokens.map(function(t){
+    if (t.kind !== "tok" || t.unknown || t.ambiguous) return t;
+    if (t.letterOrigin && t.letter){
+      return makeTok(letterValue(t.letter), t.letter, true);
+    }
+    return makeTok(t.num, baseLetterFor(t.num), false);
+  });
+  renderMode();
+  render(null);
+}
+document.getElementById("modeA1").addEventListener("click", function(){ setMode("a1z26"); });
+document.getElementById("modePyth").addEventListener("click", function(){ setMode("pyth"); });
+
+/* ---------- Examples / clear / word break ---------- */
+function loadExample(source, value){
+  fields[source].value = value;
+  tokens = source === "letters" ? parseLetters(value)
+         : source === "numbers" ? parseNumbers(value)
+         : parseGlyphs(value);
+  setStatus("");
+  render(source);
+}
+document.getElementById("exLetters").addEventListener("click", function(){ loadExample("letters", "RESONANCE"); });
+document.getElementById("exNumbers").addEventListener("click", function(){ loadExample("numbers", "11 93 97"); });
+document.getElementById("exGlyphs").addEventListener("click", function(){ loadExample("glyphs", "ΘӜ⋄"); });
+document.getElementById("clearBtn").addEventListener("click", function(){
+  tokens = [];
+  fields.letters.value = ""; fields.numbers.value = ""; fields.glyphs.value = "";
+  setStatus("Cleared.");
+  render(null);
+  fields.letters.focus();
+});
+document.getElementById("addBreak").addEventListener("click", function(){
+  if (!normalized(tokens).length){ setStatus("Nothing to break yet — enter a sequence first."); return; }
+  if (tokens.length && tokens[tokens.length-1].kind === "break"){
+    setStatus("A word break is already pending — the next token starts a new word."); return;
+  }
+  tokens.push({kind:"break"});
+  setStatus("Word break added — the next glyph or letter starts a new word.");
+  render(null);
+});
+
+/* ---------- Copy ---------- */
+function copyText(text, btn, fallbackEl){
+  function done(ok){
+    if (btn){
+      var old = btn.textContent;
+      btn.textContent = ok ? "Copied ✓" : "Copy failed";
+      setTimeout(function(){ btn.textContent = old; }, 1600);
+    }
+    setStatus(ok ? "Copied." : "Copy failed — select the text and copy it manually.");
+    if (!ok && fallbackEl){ fallbackEl.focus(); if (fallbackEl.select) fallbackEl.select(); }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    done(ok);
+  }
+}
+Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function(btn){
+  btn.addEventListener("click", function(){
+    var el = document.getElementById(btn.getAttribute("data-copy"));
+    if (!el.value){ setStatus("That field is empty — nothing to copy."); return; }
+    copyText(el.value, btn, el);
+  });
+});
+document.getElementById("copyKey").addEventListener("click", function(){
+  var key = collapseKeyText();
+  if (!key.raw){ setStatus("Nothing to copy yet — enter a sequence first."); return; }
+  copyText(key.raw + "\n" + key.line, this, null);
+});
+
+/* ---------- Alphabet reference ---------- */
+(function buildAlphabet(){
+  var host = document.getElementById("alphaGrid");
+  var html = "";
+  for (var i = 0; i < 26; i++){
+    var letter = String.fromCharCode(65 + i);
+    var a1 = a1Of(letter), py = pythOf(letter);
+    var ea = glyphAt(a1), ep = glyphAt(py);
+    html += '<button type="button" class="alpha-cell" data-letter="' + letter + '" title="Append ' + letter + '">' +
+      '<div class="letter">' + letter + '</div>' +
+      '<div class="vals">A1Z26 ' + a1 + ' <span class="glyph">' + esc(ea.g) + '</span> ' + esc(ea.p) + '<br>' +
+      'Pyth ' + py + ' <span class="glyph">' + esc(ep.g) + '</span> ' + esc(ep.p) + '</div></button>';
+  }
+  host.innerHTML = html;
+  Array.prototype.forEach.call(host.querySelectorAll("[data-letter]"), function(btn){
+    btn.addEventListener("click", function(){
+      var letter = btn.getAttribute("data-letter");
+      tokens.push(makeTok(letterValue(letter), letter, true));
+      setStatus("Appended " + letter + " (" + letterValue(letter) + " in " +
+        (mode === "a1z26" ? "A1Z26" : "Pythagorean") + ").");
+      render(null);
+    });
+  });
+})();
+
+/* ---------- Glyph reference ---------- */
+(function buildGlyphGrid(){
+  var host = document.getElementById("glyphGrid");
+  var html = "";
+  GLYPHS.forEach(function(e){
+    html += '<button type="button" class="glyph-cell' + (MASTERS[e.n] ? " is-master" : "") + '" data-n="' + e.n + '"' +
+      ' title="Append ' + esc(e.g) + ' (' + e.n + " " + esc(e.p) + ')">' +
+      '<div class="g">' + esc(e.g) + '</div>' +
+      '<div class="n">' + e.n + " · " + esc(e.p) + " · " + octaveDisplay(e.n) + noteSuffix(e.n) + '</div>' +
+      '<div class="f">' + freqText(e.n) + '</div>' +
+      (MASTERS[e.n] ? '<div class="master">◆ MASTER</div>' : "") +
+      '<div class="d">' + esc(e.d) + '</div></button>';
+  });
+  host.innerHTML = html;
+  Array.prototype.forEach.call(host.querySelectorAll("[data-n]"), function(btn){
+    btn.addEventListener("click", function(){
+      var n = Number(btn.getAttribute("data-n"));
+      var e = glyphAt(n);
+      tokens.push(makeTok(n, baseLetterFor(n), false));
+      setStatus("Appended " + e.g + " (" + n + " " + e.p +
+        (mode === "a1z26" ? " · " + octaveDisplay(n) : "") + noteSuffix(n) + " · " + freqText(n) + ") to the sequence.");
+      render(null);
+      playSingle(n, btn); /* the grid plays like an instrument */
+    });
+  });
+
+  var search = document.getElementById("glyphSearch");
+  var count = document.getElementById("glyphCount");
+  var noMatch = document.getElementById("glyphNoMatch");
+  function applyFilter(){
+    var q = search.value.trim().toLowerCase();
+    var shown = 0;
+    Array.prototype.forEach.call(host.children, function(cell, idx){
+      var e = GLYPHS[idx];
+      var match = !q || String(e.n) === q || String(e.n).indexOf(q) === 0 ||
+        e.p.toLowerCase().indexOf(q) !== -1 ||
+        e.d.toLowerCase().indexOf(q) !== -1 ||
+        e.g === search.value.trim() || octaveAscii(e.n).toLowerCase() === q || octaveDisplay(e.n).toLowerCase() === q;
+      cell.style.display = match ? "" : "none";
+      if (match) shown++;
+    });
+    count.textContent = shown + " / " + GLYPHS.length;
+    noMatch.hidden = shown !== 0;
+  }
+  var scrollBox = document.getElementById("glyphScroll");
+  search.addEventListener("input", function(){
+    applyFilter();
+    if (scrollBox) scrollBox.scrollTop = 0; /* filtered results start at the top of the box */
+  });
+  applyFilter();
+})();
+
+/* Re-label the reference grid when the tuning changes — frequencies and
+   12-tone note names follow the active tuning; search state is untouched. */
+function refreshGlyphGridTuning(){
+  var cells = document.querySelectorAll("#glyphGrid .glyph-cell");
+  Array.prototype.forEach.call(cells, function(cell, idx){
+    var e = GLYPHS[idx];
+    if (!e) return;
+    cell.querySelector(".n").textContent =
+      e.n + " \u00b7 " + e.p + " \u00b7 " + octaveDisplay(e.n) + noteSuffix(e.n);
+    cell.querySelector(".f").textContent = freqText(e.n);
+    cell.title = "Append " + e.g + " (" + e.n + " " + e.p + ")";
+  });
+}
+
+/* ---------- Playback ----------
+   The key as a melody: one glyph per beat at freqOf(num). The sequence is
+   rendered arithmetically (26-EDO tuning, tempo, timbre, glide, rests),
+   normalized to a 0.70 peak, encoded as a WAV, and placed in the visible
+   native <audio controls> element as a data: URI — no blob URLs anywhere,
+   so playback and downloads do not depend on blob handling inside the
+   space's sandboxed frame. The element re-renders (debounced) whenever the
+   sequence, tempo, timbre, glide, or loop setting changes; its own play
+   button is the primary, gesture-direct path, and the custom Play button
+   calls the same element's play(). Highlighting and the now-sounding
+   readout follow currentTime mapped onto beat position. Word breaks and
+   flagged tokens rest for a beat. A diagnostics line under the player
+   reports render duration/peak/size, readyState, paused/currentTime/
+   volume/muted, and the last play() result, so a silent client can say
+   exactly what state it is in. */
+var playBtn = document.getElementById("playBtn");
+var tempoRange = document.getElementById("tempoRange");
+var tempoVal = document.getElementById("tempoVal");
+var timbreSel = document.getElementById("timbreSel");
+var loopBtn = document.getElementById("loopBtn");
+var glideBtn = document.getElementById("glideBtn");
+var downloadBtn = document.getElementById("downloadBtn");
+var midiBtn = document.getElementById("midiBtn");
+var nowText = document.getElementById("nowSoundingText");
+var keyAudio = document.getElementById("keyAudio");
+var audioDiag = document.getElementById("audioDiag");
+var loopOn = false, glideOn = false;
+var playback = null; /* {kind, steps, beat, seqDuration, timer, lastIndex, el} */
+var renderedKey = null;   /* {signature, steps, beat, seqDuration, peak, duration, size} */
+var currentRender = null; /* {label, peak, duration, size} — whatever src holds now */
+var currentSrcKind = null; /* "key" | "single" | null */
+var renderTimer = null;
+var diagPlay = "—";       /* last play() promise result, for the diagnostics line */
+
+function tempoBpm(){ return Number(tempoRange.value) || 90; }
+function beatSeconds(){ return 60 / tempoBpm(); }
+
+function partialsFor(timbre){
+  if (timbre === "triangle") return [
+    {ratio:1, gain:1, type:"triangle", decay:1},
+    {ratio:2, gain:0.16, type:"sine", decay:0.7}];
+  if (timbre === "bell") return [
+    {ratio:1, gain:1, type:"sine", decay:1},
+    {ratio:2.74, gain:0.42, type:"sine", decay:0.55},
+    {ratio:5.43, gain:0.16, type:"sine", decay:0.3},
+    {ratio:8.21, gain:0.05, type:"sine", decay:0.18}];
+  return [{ratio:1, gain:1, type:"sine", decay:1}];
+}
+function peakFor(timbre){ return timbre === "triangle" ? 0.17 : timbre === "bell" ? 0.19 : 0.22; }
+
+/* ---------- Readout & highlighting ---------- */
+function idleReadout(){
+  nowText.innerHTML = '<span class="now-idle">— press Play to hear the key —</span>';
+}
+function noteReadout(num){
+  var e = glyphAt(num);
+  nowText.innerHTML = '<span class="glyph now-glyph">' + esc(e.g) + '</span>' +
+    esc(e.p) + ' · ' + octaveDisplay(num) + noteSuffix(num) + ' · ' + freqText(num);
+}
+function restReadout(label){
+  nowText.innerHTML = '<span class="now-idle">— rest' + (label ? ' (' + esc(label) + ')' : '') + ' —</span>';
+}
+function clearSounding(){
+  Array.prototype.forEach.call(
+    document.querySelectorAll(".card.sounding, .glyph-cell.sounding"),
+    function(el){ el.classList.remove("sounding"); });
+}
+function highlightCard(tokenIndex){
+  clearSounding();
+  var card = document.querySelector('#breakdown [data-token-idx="' + tokenIndex + '"]');
+  if (card) card.classList.add("sounding");
+}
+function resetPlayButton(){
+  playBtn.textContent = "▶ Play key";
+  playBtn.classList.remove("playing");
+  playBtn.setAttribute("aria-label", "Play the current sequence as a melody");
+}
+
+/* ---------- Rendering the key to audio ---------- */
+function playbackSteps(){
+  return normalized(tokens).map(function(t, idx){
+    if (t.kind === "break") return {rest:true, tokenIndex:idx, label:"word break"};
+    if (t.unknown || t.ambiguous || !glyphAt(t.num))
+      return {rest:true, tokenIndex:idx, label:"flagged token"};
+    return {rest:false, tokenIndex:idx, num:t.num};
+  });
+}
+/* One pass through the steps plus a release tail, synthesized arithmetically,
+   normalized so the loudest sample peaks at 0.70 (the raw partial gains peak
+   near 0.15–0.28 — quiet enough that a low sine is near-inaudible on small
+   speakers), and encoded as 16-bit 44.1 kHz WAV bytes plus a base64 data URI.
+   The same render feeds the native player, tap notes, and the WAV download,
+   so what downloads is what sounds. Rests-only renders stay silent (peak 0). */
+function renderKeyAudio(steps, beat, timbre, glide, tailSeconds){
+  var sampleRate = 44100;
+  var duration = steps.length * beat + tailSeconds;
+  var samples = synthesizeKeySamples(steps, beat, timbre, glide, sampleRate, duration);
+  var peak = samplePeak(samples);
+  if (peak > 0.001){
+    var scale = 0.70 / peak;
+    for (var i = 0; i < samples.length; i++) samples[i] *= scale;
+    peak = samplePeak(samples);
+  }
+  var bytes = encodeWavBytes(samples, sampleRate);
+  return {bytes:bytes, dataUri:"data:audio/wav;base64," + bytesToBase64(bytes),
+          peak:peak, duration:duration, size:bytes.length};
+}
+function bytesToBase64(bytes){
+  var bin = "", CHUNK = 0x8000;
+  for (var i = 0; i < bytes.length; i += CHUNK){
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+
+/* ---------- Diagnostics ---------- */
+function updateDiagnostics(){
+  if (!audioDiag) return;
+  var parts = [];
+  if (currentRender){
+    parts.push(currentRender.label + " render " + currentRender.duration.toFixed(2) + "s");
+    parts.push("peak " + currentRender.peak.toFixed(2));
+    parts.push(Math.max(1, Math.round(currentRender.size / 1024)) + " KB");
+    parts.push("src data:audio/wav;base64");
+  } else {
+    parts.push("no sequence rendered");
+  }
+  parts.push("tuning " + (tuningMode === "12" ? "12-tone" : "26-step exact"));
+  parts.push("readyState " + keyAudio.readyState);
+  parts.push("paused " + keyAudio.paused);
+  parts.push("t " + (keyAudio.currentTime || 0).toFixed(2) + "s");
+  parts.push("volume " + Number(keyAudio.volume).toFixed(2));
+  parts.push("muted " + keyAudio.muted);
+  parts.push("play(): " + diagPlay);
+  if (keyAudio.error) parts.push("media error code " + keyAudio.error.code);
+  audioDiag.textContent = "Audio diag — " + parts.join(" · ");
+}
+
+/* ---------- Keeping the native player rendered ---------- */
+function keySignature(steps, beat, timbre, glide){
+  return steps.map(function(st){ return st.rest ? "r" : st.num; }).join(",") +
+    "|" + beat.toFixed(4) + "|" + timbre + "|" + (glide ? "g" : "-") + "|" + tuningMode +
+    "|" + (loopOn ? "loop" : "tail");
+}
+function clearAudioSrc(){
+  currentSrcKind = null;
+  currentRender = null;
+  renderedKey = null;
+  if (keyAudio.getAttribute("src")){
+    keyAudio.removeAttribute("src");
+    try { keyAudio.load(); } catch (e) { /* nothing loaded */ }
+  }
+  updateDiagnostics();
+}
+/* Render the current key into the visible player now. With Loop on the
+   render carries no release tail and the element loops the pass seamlessly;
+   otherwise a 1s tail lets the last note decay. Empty sequence clears src. */
+function renderKeyNow(){
+  if (renderTimer){ clearTimeout(renderTimer); renderTimer = null; }
+  var steps = playbackSteps();
+  if (!steps.length){ clearAudioSrc(); return null; }
+  var beat = beatSeconds(), timbre = timbreSel.value, glide = glideOn;
+  var rendered;
+  try {
+    rendered = renderKeyAudio(steps, beat, timbre, glide, loopOn ? 0 : 1);
+  } catch (e) {
+    clearAudioSrc();
+    setStatus("The key could not be rendered for playback in this browser.");
+    return null;
+  }
+  renderedKey = {signature:keySignature(steps, beat, timbre, glide), steps:steps,
+                 beat:beat, seqDuration:steps.length * beat,
+                 peak:rendered.peak, duration:rendered.duration, size:rendered.size};
+  currentRender = {label:"key", peak:rendered.peak, duration:rendered.duration, size:rendered.size};
+  currentSrcKind = "key";
+  keyAudio.loop = loopOn;
+  keyAudio.volume = 1;
+  keyAudio.muted = false;
+  keyAudio.src = rendered.dataUri;
+  updateDiagnostics();
+  return renderedKey;
+}
+/* Sequence/tempo/timbre/glide edits re-render debounced; the stale src is
+   cleared at once so the native player can never sound the previous key. */
+function scheduleKeyRender(){
+  if (renderTimer) clearTimeout(renderTimer);
+  if (currentSrcKind === "key") clearAudioSrc();
+  renderTimer = setTimeout(function(){ renderTimer = null; renderKeyNow(); }, 250);
+}
+function ensureKeyRendered(){
+  var steps = playbackSteps();
+  var sig = keySignature(steps, beatSeconds(), timbreSel.value, glideOn);
+  if (currentSrcKind !== "key" || !renderedKey || renderedKey.signature !== sig){
+    return renderKeyNow();
+  }
+  if (renderTimer){ clearTimeout(renderTimer); renderTimer = null; }
+  return renderedKey;
+}
+
+function stopSequencePlayback(){
+  var pb = playback;
+  playback = null;
+  if (pb && pb.timer) clearInterval(pb.timer);
+  try { keyAudio.pause(); } catch (e) { /* not playing */ }
+  try { keyAudio.currentTime = 0; } catch (e) { /* no media loaded */ }
+  resetPlayButton();
+  clearSounding();
+  idleReadout();
+  updateDiagnostics();
+}
+function playbackFailed(pb, err){
+  var name = err && err.name ? err.name : "Error";
+  var msg = err && err.message ? err.message : "";
+  var wasSingle = pb && pb.kind === "single";
+  stopSequencePlayback();
+  nowText.innerHTML = '<span class="now-idle">— audio blocked: ' + esc(name) + ' —</span>';
+  setStatus("Audio playback was blocked (" + name + (msg ? ": " + msg : "") +
+    "). Tap Play again — and check the device silent switch and media volume.");
+  if (wasSingle) renderKeyNow(); /* hand the player back to the key */
+  updateDiagnostics();
+}
+function playRendered(pb){
+  keyAudio.volume = 1;
+  keyAudio.muted = false;
+  diagPlay = "pending";
+  updateDiagnostics();
+  var promise;
+  try {
+    promise = keyAudio.play();
+  } catch (e) {
+    diagPlay = "threw " + (e && e.name ? e.name : "Error");
+    playbackFailed(pb, e);
+    return false;
+  }
+  if (promise && promise.then){
+    promise.then(function(){
+      diagPlay = "resolved";
+      updateDiagnostics();
+    }, function(e){
+      diagPlay = "rejected: " + (e && e.name ? e.name : "Error");
+      if (playback === pb) playbackFailed(pb, e);
+      else updateDiagnostics();
+    });
+  } else {
+    diagPlay = "no promise returned";
+    updateDiagnostics();
+  }
+  return true;
+}
+
+function tickPlayback(){
+  var pb = playback;
+  if (!pb || pb.kind !== "sequence") return;
+  var t = keyAudio.currentTime || 0;
+  var idx = Math.floor(t / pb.beat);
+  if (idx !== pb.lastIndex){
+    pb.lastIndex = idx;
+    if (idx >= pb.steps.length){
+      clearSounding();
+      nowText.innerHTML = '<span class="now-idle">— release —</span>';
+    } else {
+      var step = pb.steps[idx];
+      if (step.rest){ clearSounding(); restReadout(step.label); }
+      else { highlightCard(step.tokenIndex); noteReadout(step.num); }
+    }
+  }
+  updateDiagnostics();
+}
+function beginSequenceTracking(){
+  if (!renderedKey) return null;
+  var pb = {kind:"sequence", steps:renderedKey.steps, beat:renderedKey.beat,
+            seqDuration:renderedKey.seqDuration, timer:null, lastIndex:-1, el:null};
+  playback = pb;
+  playBtn.textContent = "■ Stop";
+  playBtn.classList.add("playing");
+  playBtn.setAttribute("aria-label", "Stop playback");
+  pb.timer = setInterval(tickPlayback, 40);
+  tickPlayback();
+  return pb;
+}
+
+function startPlayback(){
+  var steps = playbackSteps();
+  if (!steps.some(function(s){ return !s.rest; })){
+    setStatus(steps.length
+      ? "No playable glyphs in the sequence — flagged tokens rest, so there is nothing to sound."
+      : "Nothing to play yet — enter a sequence first.");
+    updateDiagnostics();
+    return;
+  }
+  stopSequencePlayback();
+  if (!ensureKeyRendered()) return;
+  if (renderedKey.peak < 0.001){
+    setStatus("The rendered audio measured silent, so it was not played. Try a shorter key.");
+    updateDiagnostics();
+    return;
+  }
+  try { keyAudio.currentTime = 0; } catch (e) { /* not seekable yet */ }
+  setStatus("");
+  var pb = beginSequenceTracking();
+  playRendered(pb);
+}
+
+/* A single glyph's note — breakdown card or reference grid tap. Rendered to
+   a short data URI in the same visible player; when it ends (or fails), the
+   player is handed back to the rendered key. */
+function playSingle(num, el){
+  if (!glyphAt(num)) return;
+  if (renderTimer){ clearTimeout(renderTimer); renderTimer = null; }
+  stopSequencePlayback();
+  var steps = [{rest:false, tokenIndex:-1, num:num}];
+  var rendered;
+  try {
+    rendered = renderKeyAudio(steps, 0.6, timbreSel.value, false, 0.65);
+  } catch (e) {
+    setStatus("That note could not be rendered for playback in this browser.");
+    renderKeyNow();
+    return;
+  }
+  if (rendered.peak < 0.001){
+    setStatus("The rendered note measured silent, so it was not played.");
+    renderKeyNow();
+    return;
+  }
+  var pb = {kind:"single", steps:steps, beat:0.6, seqDuration:0.6,
+            timer:null, lastIndex:0, el:el || null};
+  playback = pb;
+  currentRender = {label:"single note", peak:rendered.peak,
+                   duration:rendered.duration, size:rendered.size};
+  currentSrcKind = "single";
+  keyAudio.loop = false;
+  keyAudio.volume = 1;
+  keyAudio.muted = false;
+  keyAudio.src = rendered.dataUri;
+  noteReadout(num);
+  clearSounding();
+  if (el) el.classList.add("sounding");
+  playRendered(pb);
+}
+
+/* Native-controls events: pressing the player's own play button starts the
+   same tracking as the custom button; pausing there resets it. */
+keyAudio.addEventListener("play", function(){
+  if (currentSrcKind === "key" && (!playback || playback.kind !== "sequence")){
+    beginSequenceTracking();
+  }
+  updateDiagnostics();
+});
+keyAudio.addEventListener("pause", function(){
+  if (playback && playback.kind === "sequence" && !keyAudio.ended){
+    /* Paused from the native controls — stop tracking; the player's own
+       play button (or Play key) resumes/restarts from here. */
+    clearInterval(playback.timer);
+    playback = null;
+    resetPlayButton();
+  }
+  updateDiagnostics();
+});
+keyAudio.addEventListener("ended", function(){
+  var pb = playback;
+  if (pb && pb.timer) clearInterval(pb.timer);
+  playback = null;
+  resetPlayButton();
+  clearSounding();
+  idleReadout();
+  if (currentSrcKind === "single") renderKeyNow(); /* back to the key */
+  updateDiagnostics();
+});
+["loadedmetadata", "canplay", "playing", "timeupdate", "volumechange", "error"]
+  .forEach(function(name){
+    keyAudio.addEventListener(name, updateDiagnostics);
+  });
+
+/* ---------- WAV download ----------
+   One pass through the sequence, rendered by the same arithmetic synthesis
+   as playback — same 26-EDO tuning, tempo, timbre, and glide; word breaks
+   and flagged tokens rest for a beat; Loop does not multiply the export. A
+   ~1s release tail lets the last note (especially Bell) decay instead of
+   cutting off. Plain 16-bit PCM WAV at 44.1 kHz, first note at t=0. */
+function keyFilename(ext){
+  var parts = normalized(tokens).map(function(t){
+    if (t.kind === "break") return "break";
+    if (t.unknown || t.ambiguous) return "x";
+    return String(t.num);
+  });
+  var suffix = tuningMode === "12" ? "-12tone" : "";
+  if (!parts.length) return "gcs-key" + suffix + "." + ext;
+  var base = "gcs-key-" + parts.join("-");
+  if (base.length + suffix.length > 64){
+    base = base.slice(0, 57 - suffix.length);
+    var cut = base.lastIndexOf("-");
+    if (cut > 8) base = base.slice(0, cut);
+    base += "-etc";
+  }
+  return base + suffix + "." + ext;
+}
+/* Downloads ride a data: URI on an <a download> — the delivered bytes are
+   the rendered bytes themselves, with no blob-URL step for the space's
+   sandboxed frame to mishandle. */
+function downloadDataUri(dataUri, filename){
+  var a = document.createElement("a");
+  a.href = dataUri;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+function encodeWavBytes(samples, sampleRate){
+  var bytes = 44 + samples.length * 2;
+  var view = new DataView(new ArrayBuffer(bytes));
+  function writeText(offset, text){
+    for (var i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  }
+  writeText(0, "RIFF");
+  view.setUint32(4, bytes - 8, true);
+  writeText(8, "WAVE");
+  writeText(12, "fmt ");
+  view.setUint32(16, 16, true);            /* fmt chunk size */
+  view.setUint16(20, 1, true);             /* PCM */
+  view.setUint16(22, 1, true);             /* mono */
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); /* byte rate */
+  view.setUint16(32, 2, true);             /* block align */
+  view.setUint16(34, 16, true);            /* bits per sample */
+  writeText(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (var i = 0; i < samples.length; i++){
+    var s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Uint8Array(view.buffer);
+}
+function samplePeak(samples){
+  var peak = 0;
+  for (var i = 0; i < samples.length; i++){
+    var a = Math.abs(samples[i]);
+    if (a > peak) peak = a;
+  }
+  return peak;
+}
+/* Arithmetic synthesis of the key, mirroring the tuning, partials,
+   exponential envelopes, glide ramps, rests, and 0.9 master gain the player
+   has always used. This is the one synthesis path: playback and the WAV
+   download both render through it, so what downloads is what sounds. */
+function expInterp(v0, v1, t, t0, t1){
+  if (t <= t0) return v0;
+  if (t >= t1) return v1;
+  return v0 * Math.pow(v1 / v0, (t - t0) / (t1 - t0));
+}
+function waveSample(type, phase){
+  var s = Math.sin(phase);
+  return type === "triangle" ? (2 / Math.PI) * Math.asin(Math.max(-1, Math.min(1, s))) : s;
+}
+function synthesizeKeySamples(steps, beat, timbre, glide, sampleRate, duration){
+  var out = new Float32Array(Math.ceil(duration * sampleRate));
+  var partials = partialsFor(timbre), peak = peakFor(timbre);
+  var i, idx, step;
+  if (!glide){
+    steps.forEach(function(st, n){
+      if (st.rest) return;
+      var start = n * beat, freq = freqOf(st.num);
+      var dur = timbre === "bell"
+        ? Math.min(1.6, Math.max(0.75, beat * 1.9))
+        : Math.max(0.18, beat * 0.94);
+      var attack = timbre === "bell" ? 0.006 : 0.014;
+      partials.forEach(function(p){
+        var pDur = timbre === "bell" ? dur * p.decay : dur;
+        var g = Math.max(p.gain, 0.0002);
+        var from = Math.floor(start * sampleRate);
+        var to = Math.min(out.length, Math.ceil((start + pDur) * sampleRate));
+        for (var j = from; j < to; j++){
+          var dt = j / sampleRate - start;
+          var env;
+          if (dt < attack) env = expInterp(0.0001, g, dt, 0, attack);
+          else if (timbre === "bell") env = expInterp(g, 0.0001, dt, attack, pDur);
+          else if (dt < dur * 0.65)
+            env = expInterp(g, Math.max(p.gain * 0.55, 0.0002), dt, attack, dur * 0.65);
+          else env = expInterp(Math.max(p.gain * 0.55, 0.0002), 0.0001, dt, dur * 0.65, dur);
+          out[j] += peak * env * waveSample(p.type, 2 * Math.PI * freq * p.ratio * dt);
+        }
+      });
+    });
+  } else {
+    /* One sustained voice: phase accumulates, frequency ramps exponentially
+       between notes, gain follows the same setTargetAtTime shapes. */
+    var phases = partials.map(function(){ return 0; });
+    var gain = 0.0001, gainTarget = 0.0001, gainTau = 0.035;
+    var freq = 0, rampFrom = 0, rampTo = 0, rampStart = 0, rampDur = 0.001;
+    var started = false, attackStart = 0;
+    var endTime = steps.length * beat;
+    var events = [];
+    steps.forEach(function(st, n){
+      events.push({time:n * beat, step:st});
+    });
+    events.push({time:endTime, step:null}); /* release */
+    var evIdx = 0;
+    for (i = 0; i < out.length; i++){
+      var t = i / sampleRate;
+      while (evIdx < events.length && events[evIdx].time <= t){
+        step = events[evIdx].step;
+        var evTime = events[evIdx].time;
+        if (step === null){ gainTarget = 0.0001; gainTau = 0.045; }
+        else if (step.rest){ gainTarget = 0.0001; gainTau = 0.035; }
+        else if (!started){
+          started = true; attackStart = evTime;
+          freq = rampFrom = rampTo = freqOf(step.num);
+          rampStart = evTime; rampDur = 0.001;
+          gainTarget = peak; gainTau = 0.03;
+        } else {
+          rampFrom = freq; rampTo = freqOf(step.num);
+          rampStart = evTime;
+          rampDur = Math.min(0.22, Math.max(0.06, beat * 0.45));
+          gainTarget = peak; gainTau = 0.03;
+        }
+        evIdx++;
+      }
+      if (!started) continue;
+      if (t > endTime + 0.35) break; /* released; the rest is tail silence */
+      freq = expInterp(rampFrom, rampTo, t, rampStart, rampStart + rampDur);
+      if (t - attackStart < 0.035 && gainTarget === peak)
+        gain = expInterp(0.0001, peak, t - attackStart, 0, 0.035);
+      else
+        gain += (gainTarget - gain) * (1 - Math.exp(-1 / (sampleRate * gainTau)));
+      var sum = 0;
+      for (idx = 0; idx < partials.length; idx++){
+        phases[idx] += 2 * Math.PI * freq * partials[idx].ratio / sampleRate;
+        sum += partials[idx].gain * waveSample(partials[idx].type, phases[idx]);
+      }
+      out[i] = peak * (gain / peak) * sum;
+    }
+  }
+  for (i = 0; i < out.length; i++) out[i] *= 0.9; /* master gain */
+  return out;
+}
+function downloadWav(){
+  var steps = playbackSteps();
+  if (!steps.length){
+    setStatus("Nothing to download yet — enter a sequence first.");
+    return;
+  }
+  /* Snapshot the settings, so the file matches what Play would sound now. */
+  var beat = beatSeconds(), bpm = tempoBpm(), timbre = timbreSel.value, glide = glideOn;
+  var filename = keyFilename("wav");
+  var playable = steps.some(function(s){ return !s.rest; });
+  var rendered;
+  try {
+    rendered = renderKeyAudio(steps, beat, timbre, glide, 1);
+  } catch (e) {
+    setStatus("The WAV could not be rendered in this browser — try a shorter key.");
+    return;
+  }
+  /* Verify the actual rendered samples before handing over the file. */
+  if (playable && rendered.peak < 0.001){
+    setStatus("The rendered WAV measured silent, so it was not downloaded. Try a shorter key.");
+    return;
+  }
+  downloadDataUri(rendered.dataUri, filename);
+  setStatus("Downloaded " + filename + " — one pass at " + bpm + " BPM, " +
+    timbre + (glide ? ", glide" : "") + ", " +
+    (tuningMode === "12" ? "12-tone tuning (quantized semitones)" : "26-step exact tuning") +
+    ", with a release tail." +
+    (playable ? "" : " No playable glyphs — rests only."));
+}
+downloadBtn.addEventListener("click", downloadWav);
+
+/* ---------- MIDI download ----------
+   Standard MIDI File, format 0, PPQ 480, tempo from the current BPM, 4/4.
+   One note per glyph, one beat each at ~90% of the beat, velocity 96; word
+   breaks and flagged tokens rest. Exact 26-EDO tuning rides on pitch bend:
+   glyph n sits at float MIDI pitch 33 + 6(n-1)/13 (A¹ ≡ = MIDI 33, concert
+   A 𐑇 whis = 69 exactly), so each note takes the nearest integer note
+   number with a bend event just before note-on carrying the cents
+   deviation. The bend range is set explicitly to ±2 semitones via RPN at
+   track start (deviation is at most ±50 cents, well inside range) and the
+   bend resets to centre after each note-off. A marker names each glyph —
+   phonetic and octave letter — so the key reads in a DAW piano roll.
+   Glide is a playback effect and is not represented; notes are discrete. */
+function midiVlq(value){
+  var bytes = [value & 0x7F];
+  value >>= 7;
+  while (value > 0){
+    bytes.unshift((value & 0x7F) | 0x80);
+    value >>= 7;
+  }
+  return bytes;
+}
+function utf8Bytes(text){
+  if (window.TextEncoder) return Array.prototype.slice.call(new TextEncoder().encode(text));
+  var encoded = unescape(encodeURIComponent(text)), out = [];
+  for (var i = 0; i < encoded.length; i++) out.push(encoded.charCodeAt(i) & 0xFF);
+  return out;
+}
+function buildMidiBytes(steps, bpm){
+  var PPQ = 480, NOTE_TICKS = 432; /* ~90% of the beat */
+  var events = [];
+  function push(tick, order, bytes){
+    events.push({tick:tick, order:order, seq:events.length, bytes:bytes});
+  }
+  var mpq = Math.round(60000000 / bpm); /* microseconds per quarter note */
+  push(0, 0, [0xFF, 0x51, 0x03, (mpq >> 16) & 0xFF, (mpq >> 8) & 0xFF, mpq & 0xFF]);
+  push(0, 1, [0xFF, 0x58, 0x04, 4, 2, 24, 8]); /* 4/4 */
+  var nameBytes = utf8Bytes("GCS key" + (steps.some(function(s){ return !s.rest; })
+    ? " " + steps.filter(function(s){ return !s.rest; })
+        .map(function(s){ return s.num; }).join(" ")
+    : "") + (tuningMode === "12" ? " (12-tone)" : " (26-step)"));
+  push(0, 2, [0xFF, 0x03].concat(midiVlq(nameBytes.length), nameBytes));
+  /* RPN 0,0: pitch-bend range ±2 semitones, then RPN null. */
+  push(0, 3, [0xB0, 101, 0]);
+  push(0, 4, [0xB0, 100, 0]);
+  push(0, 5, [0xB0, 6, 2]);
+  push(0, 6, [0xB0, 38, 0]);
+  push(0, 7, [0xB0, 101, 127]);
+  push(0, 8, [0xB0, 100, 127]);
+
+  steps.forEach(function(step, idx){
+    if (step.rest) return;
+    var tick = idx * PPQ;
+    var e = glyphAt(step.num);
+    var label = e.p + " " + baseLetterOf(step.num) + turnOf(step.num) +
+      (tuningMode === "12" ? " " + noteNameOf(step.num) : "");
+    var labelBytes = utf8Bytes(label);
+    push(tick, 22, [0xFF, 0x06].concat(midiVlq(labelBytes.length), labelBytes));
+    /* 26-step: exact float pitch, deviation carried by bend. 12-tone: the
+       quantized semitone itself, so the bend below computes to centre. */
+    var pitch = tuningMode === "12" ? midiNoteOf(step.num) : exactPitch(step.num);
+    var note = Math.max(0, Math.min(127, Math.round(pitch)));
+    var bend = Math.max(0, Math.min(16383,
+      Math.round(8192 + ((pitch - note) / 2) * 8192)));
+    push(tick, 23, [0xE0, bend & 0x7F, (bend >> 7) & 0x7F]);
+    push(tick, 24, [0x90, note, 96]);
+    push(tick + NOTE_TICKS, 20, [0x80, note, 0]);
+    push(tick + NOTE_TICKS, 21, [0xE0, 0, 64]); /* bend back to centre */
+  });
+  push(steps.length * PPQ, 99, [0xFF, 0x2F, 0x00]);
+
+  events.sort(function(a, b){
+    return a.tick - b.tick || a.order - b.order || a.seq - b.seq;
+  });
+  var track = [], lastTick = 0;
+  events.forEach(function(ev){
+    track = track.concat(midiVlq(ev.tick - lastTick), ev.bytes);
+    lastTick = ev.tick;
+  });
+  var header = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1,
+                (PPQ >> 8) & 0xFF, PPQ & 0xFF];
+  var trackHeader = [0x4D, 0x54, 0x72, 0x6B,
+    (track.length >> 24) & 0xFF, (track.length >> 16) & 0xFF,
+    (track.length >> 8) & 0xFF, track.length & 0xFF];
+  return new Uint8Array(header.concat(trackHeader, track));
+}
+function downloadMidi(){
+  var steps = playbackSteps();
+  if (!steps.length){
+    setStatus("Nothing to download yet — enter a sequence first.");
+    return;
+  }
+  var bpm = tempoBpm(), filename = keyFilename("mid");
+  var playable = steps.some(function(s){ return !s.rest; });
+  downloadDataUri("data:audio/midi;base64," + bytesToBase64(buildMidiBytes(steps, bpm)), filename);
+  setStatus("Downloaded " + filename + " — one note per glyph at " + bpm +
+    " BPM, rests for word breaks and flagged tokens, " +
+    (tuningMode === "12"
+      ? "12-tone tuning — plain quantized semitones, pitch bend centred, "
+      : "pitch bend holding the exact 26-step tuning (±2 semitone range), ") +
+    "markers naming each glyph." +
+    (glideOn ? " Glide is not represented in MIDI — the notes are discrete." : "") +
+    (playable ? "" : " No playable glyphs — rests only."));
+}
+midiBtn.addEventListener("click", downloadMidi);
+
+/* ---------- Player controls ---------- */
+playBtn.addEventListener("click", function(){
+  if (playback && playback.kind === "sequence") stopSequencePlayback();
+  else startPlayback();
+});
+tempoRange.addEventListener("input", function(){
+  tempoVal.textContent = tempoRange.value + " BPM";
+  if (playback) stopSequencePlayback();
+  scheduleKeyRender();
+});
+timbreSel.addEventListener("change", function(){
+  if (playback) stopSequencePlayback();
+  scheduleKeyRender();
+});
+loopBtn.addEventListener("click", function(){
+  loopOn = !loopOn;
+  loopBtn.setAttribute("aria-pressed", loopOn ? "true" : "false");
+  /* Loop renders without the release tail and loops in the element;
+     no-loop renders with the tail — either way, re-render now. */
+  var wasPlaying = playback && playback.kind === "sequence" && !keyAudio.paused;
+  var atTime = keyAudio.currentTime || 0;
+  if (playback) stopSequencePlayback();
+  if (renderKeyNow() && wasPlaying){
+    var pb = beginSequenceTracking();
+    try { keyAudio.currentTime = Math.min(atTime, renderedKey.seqDuration - 0.01); }
+    catch (e) { /* not seekable yet */ }
+    playRendered(pb);
+  }
+});
+glideBtn.addEventListener("click", function(){
+  glideOn = !glideOn;
+  glideBtn.setAttribute("aria-pressed", glideOn ? "true" : "false");
+  if (playback) stopSequencePlayback();
+  scheduleKeyRender();
+});
+
+/* ---------- Tuning selector ----------
+   26 steps (exact) is the glyph tuning; 12-tone quantizes each glyph to the
+   nearest ordinary semitone. The choice applies everywhere pitch is heard
+   or read: playback, tap notes, WAV, MIDI, card/reference frequencies, and
+   the now-sounding readout. Switching stops playback and re-renders the
+   player's audio at once, like the other player settings. */
+var tune26Btn = document.getElementById("tune26");
+var tune12Btn = document.getElementById("tune12");
+var tuningNote = document.getElementById("tuningNote");
+var playerNote = document.getElementById("playerNote");
+function updateTuningUI(){
+  tune26Btn.setAttribute("aria-pressed", tuningMode === "26" ? "true" : "false");
+  tune12Btn.setAttribute("aria-pressed", tuningMode === "12" ? "true" : "false");
+  if (tuningMode === "12"){
+    tuningNote.innerHTML = "<b>12-tone:</b> each glyph is quantized to the nearest ordinary semitone " +
+      "(note names in sharps), so the key sits in tune with normal instruments. " +
+      "Neighbouring glyphs can land on the same semitone — 26 steps squeezed into 12 — " +
+      "so this mode is for musicality; the <b>26-step</b> tuning is the exact, decodable one.";
+    playerNote.innerHTML = "The audio player above holds the rendered key itself — its own play " +
+      "button sounds it directly, and it re-renders whenever the sequence, tempo, timbre, glide, or tuning changes. " +
+      "<b>Tuning:</b> 12-tone — each glyph's exact pitch rounded to the nearest semitone: " +
+      "<span class=\"glyph\">Θ</span> tha (11) → D2 ≈ 73.4 Hz, <span class=\"glyph\">Ӝ</span> reso (93) → D#5 ≈ 622.3 Hz, " +
+      "<span class=\"glyph\">⋄</span> klar (97) → F5 ≈ 698.5 Hz, <span class=\"glyph\">Ω</span> om (134) → A#6 ≈ 1864.7 Hz, " +
+      "while the A-glyphs were already exact — <span class=\"glyph\">≡</span> iden A1 = 55 Hz and " +
+      "<span class=\"glyph\">𐑇</span> whis A4 = 440 Hz in both tunings. " +
+      "One glyph per beat; word breaks rest for a beat, and flagged tokens rest rather than sound. " +
+      "<b>Download WAV</b> renders one pass through the key exactly as it plays — same tempo, timbre, glide, and 12-tone tuning, " +
+      "plus a short release tail — as a 16-bit, 44.1 kHz WAV (filename carries a <b>-12tone</b> suffix). " +
+      "<b>Download MIDI</b> writes the same key as plain semitone notes — no pitch-bend deviation, bend centred — " +
+      "with a marker naming each glyph and its note, so it plays in tune on any ordinary instrument. " +
+      "Glide is a playback effect and is not written into the MIDI; its notes are discrete.";
+    midiBtn.title = "Download the key as a MIDI file — one note per glyph at the current tempo, " +
+      "12-tone quantized semitones with pitch bend centred";
+    downloadBtn.title = "Download one pass through the key as a WAV file, at the current tempo, " +
+      "timbre, glide, and 12-tone tuning";
+  } else {
+    tuningNote.innerHTML = "<b>26 steps (exact):</b> one step per glyph, the octave divided into 26 — " +
+      "the tuning the octave letters describe, and the one a melody can be read back from. " +
+      "Switch to <b>12-tone</b> to quantize the key onto ordinary semitones for normal instruments; " +
+      "neighbouring glyphs can then share a note.";
+    playerNote.innerHTML = "The audio player above holds the rendered key itself — its own play " +
+      "button sounds it directly, and it re-renders whenever the sequence, tempo, timbre, glide, or tuning changes. " +
+      "<b>Tuning:</b> the octave is divided into <b>26 equal steps</b> (~46.15 cents each), one step per glyph, " +
+      "with A¹ <span class=\"glyph\">≡</span> iden at <b>55 Hz</b> — so the A-glyphs land on true A frequencies: " +
+      "A² <span class=\"glyph\">🜄</span> 110, A³ <span class=\"glyph\">↻</span> 220, A⁴ <span class=\"glyph\">𐑇</span> whis 440 (concert A), " +
+      "A⁵ 880, A⁶ 1760, and the map tops out at D⁶ <span class=\"glyph\">Ω</span> om ≈ 1906.5 Hz. " +
+      "The letter is the pitch class, the octave its register. One glyph per beat; word breaks rest for a beat, " +
+      "and flagged tokens rest rather than sound. <b>Download WAV</b> renders one pass through the key exactly as it " +
+      "plays — same tempo, timbre, and glide, plus a short release tail — as a 16-bit, 44.1 kHz WAV you can drop " +
+      "into any session or player, microtonal tuning intact. <b>Download MIDI</b> writes the same key as " +
+      "editable notes — one per glyph at the current tempo, word breaks and flagged tokens as rests, pitch bend " +
+      "holding each glyph's exact 26-step pitch (bend range ±2 semitones) and a marker naming each glyph, so it " +
+      "reads in a DAW piano roll. Glide is a playback effect and is not written into the MIDI; its notes are discrete.";
+    midiBtn.title = "Download the key as a MIDI file — one note per glyph at the current tempo, " +
+      "pitch bend holding the exact 26-step tuning";
+    downloadBtn.title = "Download one pass through the key as a WAV file, at the current tempo, " +
+      "timbre, and glide setting";
+  }
+}
+function setTuning(next){
+  if (tuningMode === next) return;
+  tuningMode = next;
+  updateTuningUI();
+  if (playback) stopSequencePlayback();
+  renderBreakdown();
+  refreshGlyphGridTuning();
+  renderKeyNow(); /* re-render the player's audio in the new tuning at once */
+  updateDiagnostics();
+  setStatus(tuningMode === "12"
+    ? "Tuning: 12-tone — glyphs quantized to the nearest semitone."
+    : "Tuning: 26 steps (exact) — one step per glyph.");
+}
+tune26Btn.addEventListener("click", function(){ setTuning("26"); });
+tune12Btn.addEventListener("click", function(){ setTuning("12"); });
+
+/* ---------- Initial state ---------- */
+renderMode();
+updateTuningUI();
+tokens = [];
+render(null);
+updateDiagnostics();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ Letters ↔ numbers ↔ glyphs — a decoder for the Glyphic Cybermancy System.
 
 Support the tools on Ko-fi: https://ko-fi.com/alistairatrus11
 
+[Join the Order of the Chrysalis on Discord](https://discord.gg/JshTph47a3)
+
 ## What it does
 
 Three synced fields — Letters, Numbers, Glyphs. Edit any one and the other two follow.
